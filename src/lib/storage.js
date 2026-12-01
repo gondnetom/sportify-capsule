@@ -10,7 +10,7 @@ const empty = () => ({
   best: null,
   hist: [],
   ten: false,
-  fx: 'all',
+  fx: 'sr',
   snd: true,
 });
 
