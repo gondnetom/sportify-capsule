@@ -33,6 +33,8 @@ const args = Object.fromEntries(
 const BUDGET = Number(args.budget || 9000);
 const TOP_N = Number(args.top || 10000);
 const MIN_SUBS = 10000;
+/** 버츄얼은 작은 채널도 넣는다 (상위 N 명 제한에도 포함되지 않음) */
+const VT_MIN_SUBS = 1000;
 const PARALLEL = 6;
 
 /** 순위 구간(상위 비율) → 레어도. rate 는 뽑기 확률(%) */
@@ -51,6 +53,11 @@ const SEARCH_SEEDS = [
   '먹방', '게임', '브이로그', '뷰티', '요리', 'K-POP', '예능', '교육', '키즈', '동물',
   '스포츠', '자동차', 'IT 리뷰', '버튜버', '영화 리뷰', 'ASMR', '여행', '뉴스', '댄스', '운동',
   '주식', '코미디', '애니메이션', '웹드라마',
+];
+
+const VT_SEARCH_SEEDS = [
+  '버튜버', '버츄얼 유튜버', '버츄얼 스트리머', '버튜버 노래', '버튜버 데뷔',
+  '버튜버 게임', '버츄얼 아이돌', '개인세 버튜버', '버튜버 클립', 'VTuber KR',
 ];
 
 const SEED_IDS = [
@@ -109,10 +116,24 @@ const save = () => {
 /** 한글 표기가 없는 국내 기업·키즈 채널 등 휴리스틱으로 못 잡는 채널 */
 const KR_ALLOW = new Set(SEED_IDS);
 
+/** 설명에 단서가 없어 키워드로 못 잡는 버츄얼 채널 (scripts/vtuber-ids.json) */
+const VT_IDS = new Set(Object.keys(JSON.parse(fs.readFileSync(path.join(__dirname, 'vtuber-ids.json'), 'utf8'))));
+const VTUBER = new RegExp(
+  [
+    '버튜버', '버츄얼', '버추얼', '브이튜버', '가상\\s?(유튜버|아이돌|스트리머)', 'v\\s?-?tuber', 'v\\s?streamer',
+    'virtual\\s?(youtuber|streamer|idol|artist|singer)', 'live2d', '라이브2d',
+    '스텔라이브', 'stellive', '이세계\\s?아이돌', 'isegye', '이세돌', '왁타버스', 'waktaverse',
+    '홀로라이브', 'hololive', '니지산지', 'nijisanji', 'plave', '플레이브', 'vrecord', '브이레코드', 'vlyz',
+  ].join('|'),
+  'i',
+);
+const isVtuber = (id, c) => VT_IDS.has(id) || VTUBER.test(`${c.t} ${c.h} ${c.d}`);
+
 const HANGUL = /[\uac00-\ud7a3]/;
 const KR_HINT = /\bkorea|k-?pop|seoul|대한민국/i;
 const isKorean = (id, c) => {
-  if (c.t == null || c.s < MIN_SUBS || / - (Topic|주제)$/.test(c.t)) return false;
+  if (c.t == null || / - (Topic|주제)$/.test(c.t)) return false;
+  if (c.s < (isVtuber(id, c) ? VT_MIN_SUBS : MIN_SUBS)) return false;
   if (KR_ALLOW.has(id)) return true;
   if (c.country && c.country !== 'KR') return false;
   return (
@@ -145,8 +166,8 @@ async function fetchPending(force = false) {
       const st = it.statistics || {};
       const th = sn.thumbnails || {};
       const s = st.hiddenSubscriberCount ? 0 : Number(st.subscriberCount || 0);
-      if (s < MIN_SUBS) {
-        S.ch[it.id] = { kr: false, s };
+      if (s < VT_MIN_SUBS) {
+        S.ch[it.id] = { kr: false, s, vtc: 1 };
         continue;
       }
       const c = {
@@ -160,6 +181,10 @@ async function fetchPending(force = false) {
         i: (th.high || th.medium || th.default || {}).url || '',
         tp: (it.topicDetails?.topicCategories || []).map((u) => u.split('/').pop()),
       };
+      if (s < MIN_SUBS && !isVtuber(it.id, c)) {
+        S.ch[it.id] = { kr: false, s, vtc: 1 };
+        continue;
+      }
       c.kr = isKorean(it.id, c);
       S.ch[it.id] = c;
     }
@@ -192,14 +217,14 @@ async function crawl() {
     queue(JSON.parse(fs.readFileSync(path.join(__dirname, 'seed-ids.json'), 'utf8')));
   } catch {}
   const stale = Object.entries(S.ch)
-    .filter(([, c]) => c.t == null && c.s >= MIN_SUBS)
+    .filter(([, c]) => c.t == null && (c.s >= MIN_SUBS || (c.s >= VT_MIN_SUBS && !c.vtc)))
     .map(([id]) => id);
   if (stale.length) {
-    console.log(`예전 기준으로 해외 처리된 ${stale.length.toLocaleString()}개 채널 정보 다시 받기`);
+    console.log(`예전 기준으로 제외된 ${stale.length.toLocaleString()}개 채널 정보 다시 받기 (버츄얼 여부 확인)`);
     for (const id of stale) delete S.ch[id];
     queue(stale);
   }
-  for (const q of args['no-search'] ? [] : SEARCH_SEEDS) {
+  for (const q of args['no-search'] ? [] : [...VT_SEARCH_SEEDS, ...SEARCH_SEEDS]) {
     if (S.searched[q]) continue;
     let r;
     try {
@@ -221,9 +246,11 @@ async function crawl() {
 
   let rounds = 0;
   for (;;) {
+    // 버츄얼의 구독 목록에는 다른 버츄얼이 많아서 먼저 확장한다
+    const vt = ([id, c]) => (isVtuber(id, c) ? 1 : 0);
     const frontier = Object.entries(S.ch)
       .filter(([id, c]) => c.kr && !S.expanded[id])
-      .sort((a, b) => b[1].s - a[1].s)
+      .sort((a, b) => vt(b) - vt(a) || b[1].s - a[1].s)
       .slice(0, PARALLEL)
       .map(([id]) => id);
     if (!frontier.length) {
@@ -248,10 +275,8 @@ const PACK_TOPICS = {
   knowledge: /Knowledge|Technology|Society|Politics|Business|Military|Religion|Science|Education/i,
   entertain: /Entertainment|Film|Humour|Television|Performing_arts/i,
 };
-const VTUBER = /버튜버|버츄얼|버추얼|브이튜버|vtuber|v-tuber|virtual youtuber/i;
-
-function packOf(c) {
-  if (VTUBER.test(`${c.t} ${c.d.slice(0, 300)}`)) return 'vtuber';
+function packOf(id, c) {
+  if (isVtuber(id, c)) return 'vtuber';
   const score = Object.fromEntries(Object.keys(PACK_TOPICS).map((k) => [k, 0]));
   for (const t of c.tp) for (const [k, re] of Object.entries(PACK_TOPICS)) if (re.test(t)) score[k]++;
   if (score.game) return 'game';
@@ -275,10 +300,11 @@ const iconToken = (url) => {
 
 function build() {
   for (const [id, c] of Object.entries(S.ch)) c.kr = isKorean(id, c);
+  let general = 0;
   const list = Object.entries(S.ch)
     .filter(([, c]) => c.kr)
     .sort((a, b) => b[1].s - a[1].s || b[1].v - a[1].v)
-    .slice(0, TOP_N);
+    .filter(([id, c]) => isVtuber(id, c) || general++ < TOP_N);
   const n = list.length;
   const cut = TIERS.map((t) => Math.max(1, Math.round(n * t.share)));
   const tierAt = (i) => TIERS[cut.findIndex((c) => i < c)].key;
@@ -286,7 +312,7 @@ function build() {
   const rows = list.map(([id, c], i) => [
     id,
     c.t,
-    PACKS.indexOf(packOf(c)),
+    PACKS.indexOf(packOf(id, c)),
     c.s,
     tierAt(i),
     c.h.replace(/^@/, ''),
