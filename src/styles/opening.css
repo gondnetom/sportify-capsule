@@ -10,6 +10,8 @@
   color: #fff;
   user-select: none;
   -webkit-user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .overlay-top {
@@ -83,6 +85,7 @@
 
 .op-scene {
   --card-w: min(420px, 90vw, calc((100vh - 340px) * 0.68));
+  --card-w: min(420px, 90vw, calc((100dvh - 340px) * 0.68));
   position: relative;
   display: grid;
   place-items: center;
@@ -342,13 +345,22 @@
   inset: 0;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+  transition: visibility 0s linear 0.08s;
 }
 
+/* 모바일 WebKit/Chrome은 애니메이션 중인 자식(aura 등)에 backface-visibility를 적용하지 않아
+   회전이 90°를 넘는 시점에 면을 직접 바꾼다. */
 .op-card .front {
   transform: rotateY(180deg);
+  visibility: hidden;
+}
+
+.op-card.flipped .front {
+  visibility: visible;
 }
 
 .op-card.flipped .back {
+  visibility: hidden;
   pointer-events: none;
 }
 
@@ -480,15 +492,5 @@
 @media (max-width: 520px) {
   .op-grid {
     gap: 6px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .op-fx.focus .op-rays,
-  .op-fx.c-LR .op-burst,
-  .op-card.glow .aura,
-  .cback::after,
-  .op-hint {
-    animation: none;
   }
 }

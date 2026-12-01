@@ -354,11 +354,3 @@
 .pk-home:active .pk {
   scale: 0.96;
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .pk.idle,
-  .pk.charging,
-  .pk-seam {
-    animation: none;
-  }
-}

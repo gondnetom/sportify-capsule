@@ -1,4 +1,4 @@
-import { JUICE, RANK_ORDER, RANK_COLOR, rankIdx, reduced, shake, flash, vibrate } from './fx.js';
+import { JUICE, RANK_ORDER, RANK_COLOR, rankIdx, shake, flash, vibrate } from './fx.js';
 import { FOIL } from './core.js';
 import { packMarkup } from './pack.js';
 import { bindHolo } from './holo.js';
@@ -8,7 +8,6 @@ const SEAL = 0.15;
 const CARD_ZOOM = 1.5;
 const RAINBOW = 'conic-gradient(#ff7ab8,#ffe27a,#8ff0c2,#8fc6ff,#c9a2ff,#ff7ab8)';
 const AURA = { SR: RANK_COLOR.SR, SSR: RANK_COLOR.SSR, UR: RANK_COLOR.UR, LR: RAINBOW };
-const scaleMs = (ms) => (reduced ? ms * 0.35 : ms);
 const sparkColor = (k) => (k === 'N' ? '#ffffff' : RANK_COLOR[k]);
 
 /**
@@ -33,7 +32,7 @@ export function runOpening({ overlay, body, fxLayer, fx, pack, results, cardHtml
         pending.delete(done);
         resolve();
       };
-      const t = setTimeout(done, scaleMs(ms));
+      const t = setTimeout(done, ms);
       pending.add(done);
     });
   const waitTap = (timeout = 0) =>
@@ -53,7 +52,7 @@ export function runOpening({ overlay, body, fxLayer, fx, pack, results, cardHtml
   const running = new Set();
   const anim = (el, kf, opt) => {
     if (aborted) return Promise.resolve();
-    const a = el.animate(kf, { ...opt, duration: scaleMs(opt.duration) });
+    const a = el.animate(kf, { ...opt, duration: opt.duration });
     if (skipping) a.finish();
     running.add(a);
     return a.finished.catch(() => {}).finally(() => running.delete(a));
@@ -130,7 +129,7 @@ export function runOpening({ overlay, body, fxLayer, fx, pack, results, cardHtml
         { transform: 'translate(-50%,-50%) scale(.2)', opacity: 1 },
         { transform: 'translate(-50%,-50%) scale(7)', opacity: 0 },
       ],
-      { duration: scaleMs(560), easing: 'cubic-bezier(.2,.8,.3,1)' },
+      { duration: 560, easing: 'cubic-bezier(.2,.8,.3,1)' },
     ).finished.then(
       () => d.remove(),
       () => d.remove(),
@@ -199,7 +198,7 @@ export function runOpening({ overlay, body, fxLayer, fx, pack, results, cardHtml
         sweeping = true;
         line.style.transition = '';
         const t0 = performance.now();
-        const dur = scaleMs(280);
+        const dur = 280;
         const step = (now) => {
           if (done) return;
           const k = Math.min(1, (now - t0) / dur);
@@ -277,6 +276,7 @@ export function runOpening({ overlay, body, fxLayer, fx, pack, results, cardHtml
       await wait(Jc.text);
     }
 
+    el.classList.remove('glow');
     el.classList.add('flipped');
     sound('flip');
     await wait(180);
@@ -284,7 +284,6 @@ export function runOpening({ overlay, body, fxLayer, fx, pack, results, cardHtml
       rk.classList.add('out');
       setTimeout(() => rk.remove(), 220);
     }
-    el.classList.remove('glow');
     setLevel(k);
 
     if (live()) {

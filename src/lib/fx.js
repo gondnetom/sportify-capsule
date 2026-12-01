@@ -23,13 +23,10 @@ export const JUICE = {
   LR: { dur: 3.2, promo: 4, focus: true, peak: 360, text: 460, stop: 220, shake: [16, 18, 520], flash: true, confetti: 160, vib: [60, 40, 60, 40, 140] },
 };
 
-export const reduced =
-  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 export const rankIdx = (k) => RANK_ORDER.indexOf(k);
 
 export function shake(el, [x, y, ms]) {
-  if (reduced || !el || (!x && !y)) return;
+  if (!el || (!x && !y)) return;
   const n = 10;
   const frames = [];
   for (let i = 0; i <= n; i++) {
@@ -42,7 +39,7 @@ export function shake(el, [x, y, ms]) {
 }
 
 export function flash(host, strong) {
-  if (reduced || !host) return;
+  if (!host) return;
   const d = document.createElement('div');
   d.className = 'op-flash';
   host.appendChild(d);
@@ -66,7 +63,7 @@ export function flash(host, strong) {
 }
 
 export function vibrate(pattern) {
-  if (reduced || !pattern || !pattern.length) return;
+  if (!pattern || !pattern.length) return;
   try {
     navigator.vibrate?.(pattern);
   } catch {
@@ -120,7 +117,7 @@ export class FxCanvas {
       gravity = 900,
       rainbow = false,
     } = o;
-    const count = reduced ? Math.ceil(n / 4) : n;
+    const count = n;
     for (let i = 0; i < count; i++) {
       const a = angle + (Math.random() - 0.5) * spread;
       const s = speed * (0.35 + Math.random() * 0.65);
@@ -140,7 +137,6 @@ export class FxCanvas {
   }
 
   confetti(n, o = {}) {
-    if (reduced) return;
     const { x = this.w / 2, y = this.h * 0.4 } = o;
     for (let i = 0; i < n; i++) {
       const a = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.3;
