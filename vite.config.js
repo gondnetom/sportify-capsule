@@ -41,5 +41,13 @@ export default defineConfig(({ command, mode }) => {
       port: 5173,
       open: true,
     },
+    build: {
+      chunkSizeWarningLimit: 700,
+      rollupOptions: {
+        output: {
+          manualChunks: (id) => (id.includes('node_modules/three') ? 'three' : undefined),
+        },
+      },
+    },
   };
 });

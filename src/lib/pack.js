@@ -3,7 +3,7 @@ export function packMarkup(pack, { hint = '' } = {}) {
     <div class="pk" style="--pc:${pack.color}">
       <div class="pk-body">
         <div class="pk-art">
-          <span class="pk-brand">유튜버 가챠</span>
+          <span class="pk-brand">Youtuber 캡슐 가챠</span>
           <i class="pk-mark"><span>★</span></i>
           <b class="pk-name">${pack.name}</b>
           <small class="pk-sub">YOUTUBER CARD PACK</small>

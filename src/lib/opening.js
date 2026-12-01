@@ -68,7 +68,7 @@ export function runOpening({ overlay, body, fxLayer, fx, pack, results, cardHtml
       <div class="op-card" style="--i:${i};z-index:${results.length - i};--ac:${AURA[k] || 'transparent'}">
         <div class="side back">
           <div class="aura"></div>
-          <div class="cback"><i class="mk"><span>★</span></i><b>YOUTUBER GACHA</b></div>
+          <div class="cback"><i class="mk"><span>★</span></i><b>YOUTUBER CAPSULE GATCHA</b></div>
         </div>
         <div class="side front">${cardHtml(r)}</div>
       </div>`;

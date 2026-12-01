@@ -3,54 +3,64 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>유튜버 가챠 | 뽑으면 실존 유튜버가 나온다</title>
+    <title>Youtuber 캡슐 가챠 | 최애를 뽑을때까지 가자!</title>
     <meta
       name="description"
-      content="뽑으면 실존 한국 유튜버가 카드로 나온다. 구독자가 많을수록 레어. 몇 번을 뽑아도 무료."
+      content="Youtuber 캡슐 가챠 — 실존 한국 유튜버가 아크릴 키링 캡슐로 나온다. 최애를 뽑을때까지 가자!"
     />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#0f0f0f" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Youtuber 캡슐 가챠" />
+    <meta property="og:title" content="Youtuber 캡슐 가챠 | 최애를 뽑을때까지 가자!" />
+    <meta property="og:description" content="실존 한국 유튜버가 아크릴 키링 캡슐로 나온다. 몇 번을 뽑아도 무료!" />
+    <meta property="og:url" content="https://gondnetom.github.io/youtuberpopup/" />
+    <meta property="og:image" content="https://gondnetom.github.io/youtuberpopup/ogp.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://gondnetom.github.io/youtuberpopup/ogp.jpg" />
   </head>
   <body>
     <div class="bg" aria-hidden="true"></div>
 
     <header>
-      <h1 class="logo" aria-label="유튜버 가챠">
-        <i class="logo-mark" aria-hidden="true"><span>★</span></i>
-        <span class="label">유튜버 가챠</span>
+      <h1 class="logo">
+        <button type="button" id="logo" aria-label="Youtuber 캡슐 가챠 홈">
+          <img class="logo-mark" src="/logo.webp" alt="" width="40" height="40" />
+          <span class="label" aria-hidden="true"><b>Youtuber</b><small><i>캡</i><i>슐</i><i>가</i><i>챠</i></small></span>
+        </button>
       </h1>
       <div class="head-right">
-        <button class="pt-btn" id="pt-btn" type="button" aria-label="포인트">
-          <b id="pt">0</b><small>pt</small>
-          <span class="pt-line" aria-hidden="true"><i id="pt-line"></i></span>
-        </button>
         <nav>
           <button type="button" id="nav-gacha" class="on">가챠</button>
           <button type="button" id="nav-zukan">도감</button>
           <button type="button" id="nav-ach">업적</button>
+          <button type="button" id="nav-search">검색</button>
         </nav>
       </div>
     </header>
 
-    <main id="view-gacha">
-      <section class="packs" id="packs"></section>
-      <p class="lead">
-        팩을 열면 <b>실존 유튜버</b>가 카드로 나온다. 구독자가 많을수록 레어. <b>몇 번을 뽑아도 무료</b>.
-      </p>
+    <main id="view-gacha" class="gacha">
       <section class="machine">
-        <button class="pk-home" id="pack" type="button" aria-label="팩 열기"></button>
-        <p class="pack-info" id="pack-info"></p>
-        <p class="odds" id="odds"></p>
+        <button class="pk-home" id="pack" type="button" aria-label="가챠 머신 돌리기"></button>
         <div class="tog-row">
           <button class="fx-tog" id="fx-tog" type="button"></button>
           <button class="fx-tog" id="snd-tog" type="button"></button>
+          <span class="fx-tog pt-tag">보유: <b id="pt">0</b><b>₩</b></span>
         </div>
       </section>
       <div class="dock" id="dock">
+        <section class="packs" id="packs" aria-label="머신 고르기"></section>
         <div class="dock-row">
-          <button class="main" id="pull1" type="button">1회 뽑기</button>
-          <button class="side" id="pull-ren" type="button" disabled>10연 (150pt 해금)</button>
-          <button class="side" id="pull-pt" type="button">포인트로 뽑기</button>
+          <button class="side" id="pull-sr" type="button">SR 확정<small>180₩</small></button>
+          <button class="side" id="pull-ssr" type="button">SSR 확정<small>900₩</small></button>
+          <button class="side" id="pull-ren" type="button" disabled>10연</button>
         </div>
+        <button class="main" id="pull1" type="button">1회 뽑기</button>
       </div>
     </main>
 
@@ -58,6 +68,9 @@
       <label class="search">
         <input id="zq" type="search" placeholder="모은 유튜버 검색" autocomplete="off" />
       </label>
+      <div class="z-odds">
+        <p class="odds" id="odds"></p>
+      </div>
       <p class="zukan-progress" id="zukan-progress"></p>
       <div class="z-bar">
         <div class="z-mode" id="z-mode" role="group" aria-label="표시">
@@ -82,32 +95,22 @@
         <div class="op-rays"></div>
         <div class="op-dim"></div>
       </div>
+      <div class="op-stage" id="op-stage" aria-hidden="true" hidden></div>
       <div class="overlay-top">
         <button class="op-skip" id="op-skip" type="button">건너뛰기 ≫</button>
         <span class="grow"></span>
         <span class="chip">도감 <b id="hud-z">0</b></span>
-        <span class="chip"><b id="hud-pt">0</b> pt</span>
+        <span class="chip"><b id="hud-pt">0</b>₩</span>
         <button class="close" id="ov-close" type="button" aria-label="닫기">×</button>
       </div>
       <div class="overlay-body" id="ov-body"></div>
       <canvas class="op-canvas" id="op-canvas" aria-hidden="true"></canvas>
     </div>
 
-    <dialog id="pt-sheet">
-      <form method="dialog" style="padding: 16px; max-width: 420px">
-        <h2 style="margin: 0 0 8px; font-size: 18px">포인트로 뽑기</h2>
-        <p style="margin: 0 0 12px; color: #606060; font-size: 13px">
-          보유 <b id="pt-sheet-pt">0</b>pt · 희귀 확정 / 10연 해금에 사용
-        </p>
-        <div id="pt-options" style="display: grid; gap: 8px"></div>
-        <menu style="padding: 12px 0 0; margin: 0; display: flex; justify-content: flex-end; gap: 8px">
-          <button value="cancel" type="submit">닫기</button>
-        </menu>
-      </form>
-    </dialog>
-
+    <main id="view-search" hidden>
     <section class="finder" aria-labelledby="finder-title">
       <h2 id="finder-title">내 유튜버도 있을까?</h2>
+      <p class="lead"><b>최애</b>를 뽑을때까지 가자!</p>
       <p class="finder-sub" id="finder-sub">명단에 있는 유튜버를 검색해 보세요.</p>
       <label class="search">
         <input id="fq" type="search" placeholder="유튜버 이름 또는 @핸들" autocomplete="off" />
@@ -124,11 +127,9 @@
     </section>
 
     <footer>
-      <p>각 채널·YouTube와 무관한 비공식 팬 사이트입니다.</p>
       <p>채널 정보·구독자 수는 YouTube Data API 로 받아 둔 값이며 실시간이 아닙니다.</p>
-      <p>기록은 이 기기 브라우저에만 저장됩니다. YouTube는 Google LLC의 상표입니다.</p>
-      <p>카드 홀로그램 연출은 <a href="https://poke-holo.simey.me/" target="_blank" rel="noopener">poke-holo</a> 스타일을 참고했습니다.</p>
-    </footer>
+      <p>기록은 이 기기 브라우저에만 저장됩니다. YouTube는 Google LLC의 상표입니다.</p>    </footer>
+    </main>
 
     <script type="module" src="/src/main.js"></script>
   </body>

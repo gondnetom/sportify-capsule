@@ -270,6 +270,78 @@
    "lufs_max": -19.2,
    "loop": false,
    "ok": true
+  },
+  {
+   "name": "crank",
+   "file": "crank.webm",
+   "files": [
+    "crank.webm",
+    "crank.mp3"
+   ],
+   "sound": "dial/click",
+   "dur_s": 0.447,
+   "lufs_max": -18.1,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 1,
+    "of": 1,
+    "recording": "recording 1 of 1"
+   }
+  },
+  {
+   "name": "rattle",
+   "file": "rattle.webm",
+   "files": [
+    "rattle.webm",
+    "rattle.mp3"
+   ],
+   "sound": "dice/throw",
+   "dur_s": 1.138,
+   "lufs_max": -15.2,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 2,
+    "of": 2,
+    "recording": "recording 2 of 2"
+   }
+  },
+  {
+   "name": "drop",
+   "file": "drop.webm",
+   "files": [
+    "drop.webm",
+    "drop.mp3"
+   ],
+   "sound": "ball/bounce",
+   "dur_s": 0.248,
+   "lufs_max": -22.1,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 1,
+    "of": 1,
+    "recording": "recording 1 of 1"
+   }
+  },
+  {
+   "name": "pop",
+   "file": "pop.webm",
+   "files": [
+    "pop.webm",
+    "pop.mp3"
+   ],
+   "sound": "cork/bottle",
+   "dur_s": 0.649,
+   "lufs_max": -20.2,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 2,
+    "of": 3,
+    "recording": "recording 2 of 3"
+   }
   }
  ]
 }

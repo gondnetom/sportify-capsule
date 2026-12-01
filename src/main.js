@@ -15,9 +15,14 @@ import { bindHolo, cardMarkup } from './lib/holo.js';
 import { packMarkup } from './lib/pack.js';
 import { FxCanvas, RANK_COLOR, rankIdx } from './lib/fx.js';
 import { runOpening } from './lib/opening.js';
+import { runCapsule } from './lib/capsule-opening.js';
+import { Machine3D, webglOK } from './lib/machine3d.js';
 import * as sfx from './lib/sfx.js';
+import { shareKeyring } from './lib/share.js';
 
 const $ = (id) => document.getElementById(id);
+const m3d = webglOK() ? new Machine3D() : null;
+if (import.meta.env.DEV) window.__m3d = m3d;
 const FX_MODES = [
   { key: 'all', label: '전부 보기' },
   { key: 'sr', label: 'SR 이상만' },
@@ -79,21 +84,14 @@ function paintChrome() {
   $('pt').textContent = S.pt.toLocaleString('ko-KR');
   $('hud-pt').textContent = S.pt.toLocaleString('ko-KR');
   $('hud-z').textContent = uniqueOwned().toLocaleString('ko-KR');
-  const next = nextUnlockCost();
-  const pct = next ? Math.min(100, (S.pt / next) * 100) : 100;
-  $('pt-line').style.width = `${pct}%`;
   $('pull-ren').disabled = !S.ten && S.pt < 150;
-  $('pull-ren').textContent = S.ten ? '10연 뽑기' : '10연 (150pt 해금)';
+  $('pull-ren').innerHTML = S.ten ? '10연 뽑기' : '10연<small>150₩ 해금</small>';
+  $('pull-sr').disabled = S.pt < 180;
+  $('pull-ssr').disabled = S.pt < 900;
   const mode = FX_MODES.find((m) => m.key === S.fx);
   $('fx-tog').innerHTML = `연출: <b>${mode.label}</b> ▸`;
   $('snd-tog').innerHTML = `소리: <b>${S.snd ? '켜짐' : '꺼짐'}</b>`;
   $('snd-tog').setAttribute('aria-pressed', String(!!S.snd));
-}
-
-function nextUnlockCost() {
-  const costs = PACKS.filter((p) => p.cost && !S.packs.includes(p.key)).map((p) => p.cost);
-  if (!S.ten) costs.push(150);
-  return costs.length ? Math.min(...costs) : null;
 }
 
 function paintPacks() {
@@ -101,25 +99,50 @@ function paintPacks() {
     const has = S.packs.includes(p.key);
     const pool = POOLS[p.key];
     const left = pool.length - ownedCount(pool);
-    const sub = !has ? `🔒${p.cost}pt` : left ? `남은 ${left.toLocaleString('ko-KR')}명` : '✓ 완료';
+    const sub = !has ? `🔒${p.cost}₩` : left ? `남은 ${left.toLocaleString('ko-KR')}명` : '✓ 완료';
     return `<button type="button" class="pack ${S.pack === p.key ? 'on' : ''} ${has ? '' : 'locked'}" data-pack="${p.key}"><span>${p.name}</span><small>${sub}</small></button>`;
   }).join('');
+  const box = $('packs');
+  const on = box.querySelector('.pack.on');
+  if (on && (on.offsetLeft < box.scrollLeft || on.offsetLeft + on.offsetWidth > box.scrollLeft + box.clientWidth)) {
+    box.scrollLeft = on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2;
+  }
 }
 
 function paintOdds() {
   const pack = currentPack();
-  const pool = POOLS[S.pack];
-  $('pack-info').textContent = CH.length
-    ? `${pack.name} 팩  ${ownedCount(pool).toLocaleString('ko-KR')} / ${pool.length.toLocaleString('ko-KR')}명`
-    : '채널 정보를 불러오는 중…';
   $('odds').textContent = CH.length ? `배출률  ${RANK_KEYS.map((k) => `${k} ${RATES[k]}%`).join(' ／ ')}` : '';
   if (homePackKey !== pack.key) {
     homePackKey = pack.key;
-    $('pack').innerHTML = packMarkup(pack, { hint: '탭해서 열기' });
-    const pk = $('pack').querySelector('.pk');
-    pk.classList.add('idle');
-    bindHolo(pk);
+    if (m3d) {
+      m3d.ready.then(() => m3d.setPack(currentPack()));
+    } else {
+      $('pack').innerHTML = packMarkup(pack, { hint: '탭해서 열기' });
+      const pk = $('pack').querySelector('.pk');
+      pk.classList.add('idle');
+      bindHolo(pk);
+    }
   }
+}
+
+/** 홈 화면 머신: 캔버스를 홈으로 되돌리고 비스듬히 둥실둥실 */
+function homeMachine() {
+  if (!m3d) return;
+  $('pack').classList.add('m3d-home');
+  m3d.mount($('pack'));
+  const r = $('pack').getBoundingClientRect();
+  m3d.setVisible(r.bottom > 0 && r.top < innerHeight && view === 'gacha');
+  m3d.ready.then(() => {
+    if (opening) return;
+    m3d.removeLive();
+    m3d.gatePivot.rotation.x = 0;
+    m3d.dim(0);
+    m3d.setIdle(true);
+    $('pack').classList.add('ready');
+  }).catch((err) => {
+    console.error('[3d]', err);
+    $('pack').textContent = '머신을 불러오지 못했어요. 새로고침해 주세요.';
+  });
 }
 
 function setView(name) {
@@ -127,23 +150,26 @@ function setView(name) {
   $('view-gacha').hidden = name !== 'gacha';
   $('view-zukan').hidden = name !== 'zukan';
   $('view-ach').hidden = name !== 'ach';
+  $('view-search').hidden = name !== 'search';
   $('nav-gacha').classList.toggle('on', name === 'gacha');
   $('nav-zukan').classList.toggle('on', name === 'zukan');
   $('nav-ach').classList.toggle('on', name === 'ach');
-  $('dock').classList.toggle('hidden-dock', name !== 'gacha');
+  $('nav-search').classList.toggle('on', name === 'search');
+  document.body.classList.toggle('on-gacha', name === 'gacha');
   if (name === 'gacha') {
     paintPacks();
     paintOdds();
   }
   if (name === 'zukan') paintZukan();
   if (name === 'ach') paintAch();
+  if (name === 'search') paintFinder();
 }
 
 function unlockPack(key) {
   const pack = PACKS.find((p) => p.key === key);
   if (!pack || S.packs.includes(key)) return;
   if (S.pt < pack.cost) {
-    alert(`포인트가 ${pack.cost - S.pt}pt 부족합니다.`);
+    alert(`포인트가 ${pack.cost - S.pt}₩ 부족합니다.`);
     return;
   }
   S.pt -= pack.cost;
@@ -168,35 +194,35 @@ function drawCard(rates = RATES, allowed = null) {
 function canPull() {
   if (!CH.length || opening || overlayOpen()) return false;
   if (!S.packs.includes(S.pack)) {
-    alert('아직 해금되지 않은 팩입니다.');
+    alert('아직 해금되지 않은 머신입니다.');
     return false;
   }
   return true;
 }
 
-function pullOne() {
+function pullOne(again = false) {
   if (!canPull()) return;
   const r = drawCard();
   if (!r) {
-    alert(`「${currentPack().name}」팩의 유튜버를 모두 모았어요! 다른 팩을 열어 보세요.`);
+    alert(`「${currentPack().name}」머신의 유튜버를 모두 모았어요! 다른 머신을 골라 보세요.`);
     return;
   }
   save();
-  startOpening([r], 'one');
+  startOpening([r], 'one', again);
 }
 
 function pullTen() {
   if (!canPull()) return;
   if (ownedCount(POOLS[S.pack]) >= POOLS[S.pack].length) {
-    alert(`「${currentPack().name}」팩의 유튜버를 모두 모았어요! 다른 팩을 열어 보세요.`);
+    alert(`「${currentPack().name}」머신의 유튜버를 모두 모았어요! 다른 머신을 골라 보세요.`);
     return;
   }
   if (!S.ten) {
     if (S.pt < 150) {
-      alert('10연 해금에 150pt가 필요합니다.');
+      alert('10연 해금에 150₩이 필요합니다.');
       return;
     }
-    if (!confirm('150pt로 10연을 해금할까요?')) return;
+    if (!confirm('150₩으로 10연을 해금할까요?')) return;
     S.pt -= 150;
     S.ten = true;
   }
@@ -211,6 +237,10 @@ function pullTen() {
 
 function pullGuaranteed(minKey, cost) {
   if (!canPull()) return;
+  if (S.pt < cost) {
+    alert(`${minKey} 확정 뽑기에 ${cost}₩이 필요해요. (${cost - S.pt}₩ 부족)`);
+    return;
+  }
   const idx = RANK_KEYS.indexOf(minKey);
   const allowed = new Set(RANK_KEYS.slice(0, idx + 1));
   const rates = Object.fromEntries(RANK_KEYS.map((k) => [k, allowed.has(k) ? RATES[k] : 0]));
@@ -219,7 +249,7 @@ function pullGuaranteed(minKey, cost) {
   if (!r) {
     S.pt += cost;
     save();
-    alert(`이 팩에는 아직 안 모은 ${minKey} 이상 유튜버가 없어요.`);
+    alert(`이 머신에는 아직 안 모은 ${minKey} 이상 유튜버가 없어요.`);
     return;
   }
   save();
@@ -231,16 +261,15 @@ function openOverlay() {
   document.body.classList.add('lock');
 }
 
-function startOpening(results, kind) {
+function startOpening(results, kind, again = false) {
   openOverlay();
   const ov = $('overlay');
   ov.classList.add('opening');
-  opening = runOpening({
+  const common = {
     overlay: ov,
     body: $('ov-body'),
     fxLayer: $('op-fx'),
     fx,
-    pack: currentPack(),
     results,
     cardHtml: (r) => cardMarkup(r.card, { isNew: r.isNew, foil: FOIL[r.card.rank] }),
     onFinish: () => {
@@ -248,13 +277,28 @@ function startOpening(results, kind) {
       opening = null;
       renderActions(results, kind);
     },
-  });
+  };
+  if (m3d) {
+    $('op-stage').hidden = false;
+    m3d.setVisible(true);
+    opening = runCapsule({
+      ...common,
+      m3d,
+      stage: $('op-stage'),
+      cinematic: kind === 'one' && !again,
+      holdAt: (k) => S.fx === 'all' || (S.fx === 'sr' && rankIdx(k) >= rankIdx('SR')),
+    });
+    if (S.fx === 'skip') opening.skip();
+    return;
+  }
+  opening = runOpening({ ...common, pack: currentPack() });
   const best = results.reduce((b, r) => Math.max(b, rankIdx(r.card.rank)), 0);
   if (S.fx === 'skip' || (S.fx === 'sr' && best < rankIdx('SR'))) opening.skip();
 }
 
 function showDetail(card) {
   openOverlay();
+  $('op-stage').hidden = true;
   const lv = rankIdx(card.rank);
   const fxl = $('op-fx');
   fxl.className = `op-fx c-${card.rank}`;
@@ -270,62 +314,110 @@ function showDetail(card) {
 let placeCardLinks = () => {};
 addEventListener('resize', () => placeCardLinks());
 
+const svg = (d, fill = 'none') =>
+  `<svg viewBox="0 0 24 24" width="18" height="18" fill="${fill}" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  link: svg('<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
+  heart: (on) => svg('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>', on ? 'currentColor' : 'none'),
+  share: svg('<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>'),
+  again: svg('<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/>'),
+  close: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
+};
+const btnHtml = (icon, text) => `${icon}<span>${text}</span>`;
+const favLabel = (id) => btnHtml(ICON.heart(!!S.fav[id]), S.fav[id] ? '즐겨찾기됨' : '즐겨찾기');
+
+/** 카드 아래 채널 보기 / 즐겨찾기 / 공유하기. host 는 position 이 있는 컨테이너 */
+function mountCardLinks(host, card) {
+  const url = channelUrl(card);
+  const links = document.createElement('div');
+  links.className = 'card-links actions';
+  links.innerHTML = `
+    ${url ? `<a href="${url}" target="_blank" rel="noopener">${btnHtml(ICON.link, '채널 보기')}</a>` : ''}
+    <button type="button" data-act="fav">${favLabel(card.id)}</button>
+    <button type="button" data-act="share">${btnHtml(ICON.share, '공유하기')}</button>`;
+  host.appendChild(links);
+  links.onclick = async (e) => {
+    const btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    e.stopPropagation();
+    if (btn.dataset.act === 'fav') {
+      if (S.fav[card.id]) delete S.fav[card.id];
+      else S.fav[card.id] = 1;
+      save();
+      if (S.fav[card.id]) sfx.play('fav');
+      btn.innerHTML = favLabel(card.id);
+      return;
+    }
+    btn.disabled = true;
+    const res = await shareKeyring(card);
+    btn.disabled = false;
+    if (res === 'copied' || res === 'fail') {
+      btn.innerHTML = btnHtml(ICON.share, res === 'copied' ? '링크 복사됨' : '공유 실패');
+      setTimeout(() => btn.isConnected && (btn.innerHTML = btnHtml(ICON.share, '공유하기')), 1600);
+    }
+  };
+  placeCardLinks = () => {
+    const target = host.querySelector('.op-cards, .holo-stage');
+    if (!target || !links.isConnected) return;
+    const edge = target.querySelector('.acr') || target;
+    const hr = host.getBoundingClientRect();
+    const top = edge.getBoundingClientRect().bottom - hr.top + 40;
+    links.style.top = `${Math.min(top, hr.height - links.offsetHeight - 4)}px`;
+  };
+  placeCardLinks();
+}
+
+/** 10연 결과에서 하나를 크게. 배경을 누르면 다시 10개 */
+function focusResult(scene, r) {
+  const f = document.createElement('div');
+  f.className = 'op-focus';
+  f.innerHTML = `<div class="holo-stage">${cardMarkup(r.card, { isNew: r.isNew, foil: FOIL[r.card.rank] })}</div>`;
+  scene.appendChild(f);
+  bindHolo(f.querySelector('.holo-card'));
+  mountCardLinks(f, r.card);
+  f.onclick = (e) => {
+    if (e.target.closest('.holo-card, .card-links')) return;
+    f.remove();
+    placeCardLinks = () => {};
+  };
+}
+
 function renderActions(results, kind) {
   const box = $('ov-body').querySelector('.op-actions');
   if (!box) return;
+  const scene = $('ov-body').querySelector('.op-scene');
   const gain = results.reduce((s, r) => s + r.gain, 0);
   if (kind === 'ten') {
     const newN = results.filter((r) => r.isNew).length;
     box.innerHTML = `
-      <p class="op-note">10연 결과 · NEW ${newN}장 · +${gain}pt</p>
-      <div class="actions">
-        <button type="button" class="primary" data-act="again-ten">10연 한번 더</button>
-        <button type="button" data-act="zukan">도감으로</button>
-        <button type="button" data-act="close">닫기</button>
-      </div>`;
+      <p class="op-note">10연 결과 · NEW ${newN}개 · +${gain}₩</p>
+      <div class="actions"><button type="button" class="primary wide" data-act="again-ten">${btnHtml(ICON.again, '10연 한번 더')}</button></div>`;
+    const grid = scene.querySelector('.op-grid');
+    if (grid) {
+      grid.onclick = (e) => {
+        const cell = e.target.closest('.cell');
+        if (cell) focusResult(scene, results[[...grid.children].indexOf(cell)]);
+      };
+    }
   } else {
     const { card, isNew } = results[0];
-    const url = channelUrl(card);
-    const note = kind === 'detail' ? `보유 ×${S.owned[card.id] || 0}` : `${isNew ? 'NEW · ' : ''}+${gain}pt`;
+    const note = kind === 'detail' ? `보유 ×${S.owned[card.id] || 0}` : `${isNew ? 'NEW · ' : ''}+${gain}₩`;
     const tail =
       kind === 'detail'
-        ? '<button type="button" data-act="close">닫기</button>'
-        : '<button type="button" class="primary" data-act="again-one">한번 더</button><button type="button" data-act="zukan">도감으로</button>';
+        ? `<button type="button" class="wide" data-act="close">${btnHtml(ICON.close, '닫기')}</button>`
+        : `<button type="button" class="primary wide" data-act="again-one">${btnHtml(ICON.again, '한번 더')}</button>`;
     box.innerHTML = `
       <p class="op-note">${note}</p>
       <div class="actions">${tail}</div>`;
-    const scene = $('ov-body').querySelector('.op-scene');
-    const links = document.createElement('div');
-    links.className = 'card-links actions';
-    links.innerHTML = `
-      ${url ? `<a href="${url}" target="_blank" rel="noopener">채널 보기 ↗</a>` : ''}
-      <button type="button" data-act="fav" data-id="${card.id}">${S.fav[card.id] ? '♥ 즐겨찾기됨' : '♡ 즐겨찾기'}</button>`;
-    scene.appendChild(links);
-    links.onclick = (e) => box.onclick(e);
-    placeCardLinks = () => {
-      const target = scene.querySelector('.op-cards, .holo-stage');
-      if (!target || !links.isConnected) return;
-      links.style.top = `${target.getBoundingClientRect().bottom - scene.getBoundingClientRect().top + 14}px`;
-    };
-    placeCardLinks();
+    mountCardLinks(scene, card);
   }
   box.onclick = (e) => {
     const btn = e.target.closest('[data-act]');
     if (!btn) return;
     const act = btn.dataset.act;
-    if (act === 'fav') {
-      const id = btn.dataset.id;
-      if (S.fav[id]) delete S.fav[id];
-      else S.fav[id] = 1;
-      save();
-      if (S.fav[id]) sfx.play('fav');
-      btn.textContent = S.fav[id] ? '♥ 즐겨찾기됨' : '♡ 즐겨찾기';
-      return;
-    }
     closeOverlay();
-    if (act === 'again-one') pullOne();
+    if (act === 'again-one') pullOne(true);
     else if (act === 'again-ten') pullTen();
-    else if (act === 'zukan') setView('zukan');
   };
 }
 
@@ -341,8 +433,11 @@ function closeOverlay() {
   ov.querySelectorAll('.op-rk, .op-ring, .op-flash').forEach((n) => n.remove());
   $('op-fx').className = 'op-fx';
   $('ov-body').innerHTML = '';
+  $('op-stage').hidden = true;
+  $('op-stage').classList.remove('dim');
   placeCardLinks = () => {};
   document.body.classList.remove('lock');
+  homeMachine();
   paintChrome();
   if (view === 'gacha') {
     paintPacks();
@@ -436,12 +531,16 @@ function paintZukan(keep = false) {
   if (zMode === 'own') list = list.filter((c) => S.owned[c.id]);
   if (zMode === 'fav') list = list.filter((c) => S.fav[c.id]);
   if (q) list = list.filter((c) => c.name.toLowerCase().includes(q));
+  const byRank = zRank === 'all';
   list.sort((a, b) => {
+    if (byRank && a.rank !== b.rank) return rankIdx(b.rank) - rankIdx(a.rank);
     const af = S.fav[a.id] ? 1 : 0;
     const bf = S.fav[b.id] ? 1 : 0;
     if (af !== bf) return bf - af;
     return a.no - b.no;
   });
+  const rankCount = {};
+  if (byRank) for (const c of list) rankCount[c.rank] = (rankCount[c.rank] || 0) + 1;
 
   const scoped = zPack !== 'all' || zRank !== 'all';
   const scopeName = [zPack !== 'all' && PACKS.find((p) => p.key === zPack)?.name, zRank !== 'all' && zRank]
@@ -460,10 +559,14 @@ function paintZukan(keep = false) {
   $('zukan-grid').innerHTML =
     list
       .slice(0, zLimit)
-      .map((c) => {
+      .map((c, i, arr) => {
       const owned = !!S.owned[c.id];
       const foil = FOIL[c.rank] || FOIL.N;
-      return `
+      const head =
+        byRank && (i === 0 || arr[i - 1].rank !== c.rank)
+          ? `<h3 class="z-sec" style="--rc:${RANK_UI[c.rank]}"><b>${c.rank}</b> ${RANK_TITLE[c.rank]} <small>${fmt(rankCount[c.rank])}명</small></h3>`
+          : '';
+      return `${head}
       <button type="button" class="mini ${owned ? '' : 'locked'}" data-id="${c.id}">
         <div class="thumb">
           <img alt="" src="${c._icon}" loading="lazy" referrerpolicy="no-referrer" />
@@ -495,7 +598,7 @@ function achGroups() {
     goalAch('수집가', '도감 20명', all, 20),
     goalAch('컬렉터', '도감 100명', all, 100),
     goalAch('유튜브 백과사전', '도감 1,000명', all, 1000),
-    goalAch('장르 마스터', '장르 팩 전부 해금', packs.filter((p) => S.packs.includes(p.key)).length, packs.length),
+    goalAch('장르 마스터', '장르 머신 전부 해금', packs.filter((p) => S.packs.includes(p.key)).length, packs.length),
     goalAch('연차 해금', '10연 해금', S.ten ? 1 : 0, 1),
   ];
 
@@ -508,7 +611,7 @@ function achGroups() {
       goalAch(`${p.name} 마니아`, `${p.name} 절반 모으기`, own, Math.ceil(pool.length / 2)),
       goalAch(`${p.name} 정복`, `${p.name} 전부 모으기`, own, pool.length),
     ];
-    if (top.length) items.splice(1, 0, goalAch(`${p.name} 에이스`, `${p.name}에서 SSR 이상 1장`, ownedCount(top), 1));
+    if (top.length) items.splice(1, 0, goalAch(`${p.name} 에이스`, `${p.name}에서 SSR 이상 1개`, ownedCount(top), 1));
     return { title: p.name, color: p.color, own, total: pool.length, items };
   });
 
@@ -517,7 +620,7 @@ function achGroups() {
     const own = ownedCount(pool);
     const name = RANK_TITLE[k] || k;
     const steps = [
-      [`첫 ${k}`, `${k} 1장 획득`, 1],
+      [`첫 ${k}`, `${k} 1개 획득`, 1],
       [`${name} 수집가`, `${k} 25% 모으기`, Math.ceil(pool.length * 0.25)],
       [`${name} 마스터`, `${k} 절반 모으기`, Math.ceil(pool.length / 2)],
       [`${k} 컴플리트`, `${k} 전부 모으기`, pool.length],
@@ -566,39 +669,6 @@ function paintAch() {
     ${achTab === 'base' ? g.base.map(achRow).join('') : g[achTab].map(section).join('')}`;
 }
 
-function openPtSheet() {
-  $('pt-sheet-pt').textContent = S.pt.toLocaleString('ko-KR');
-  const opts = [
-    { label: '10연 해금', cost: 150, done: S.ten, run: () => { S.pt -= 150; S.ten = true; save(); } },
-    ...PACKS.filter((p) => p.cost).map((p) => ({
-      label: `「${p.name}」팩 해금`,
-      cost: p.cost,
-      done: S.packs.includes(p.key),
-      run: () => unlockPack(p.key),
-    })),
-    { label: 'SR 이상 확정 1회', cost: 180, done: false, run: () => pullGuaranteed('SR', 180) },
-    { label: 'SSR 이상 확정 1회', cost: 900, done: false, run: () => pullGuaranteed('SSR', 900) },
-  ];
-  $('pt-options').innerHTML = opts
-    .map(
-      (o, i) => `
-      <button type="button" data-opt="${i}" ${o.done || S.pt < o.cost ? 'disabled' : ''}
-        style="min-height:48px;border-radius:12px;background:#f2f2f2;font-weight:700;text-align:left;padding:0 14px;display:flex;justify-content:space-between;width:100%">
-        <span>${o.label}${o.done ? ' ✓' : ''}</span><span>${o.cost}pt</span>
-      </button>`,
-    )
-    .join('');
-  $('pt-options').onclick = (e) => {
-    const btn = e.target.closest('button[data-opt]');
-    if (!btn || btn.disabled) return;
-    const opt = opts[Number(btn.dataset.opt)];
-    if (!opt || opt.done || S.pt < opt.cost) return;
-    $('pt-sheet').close();
-    opt.run();
-  };
-  $('pt-sheet').showModal();
-}
-
 $('packs').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-pack]');
   if (!btn) return;
@@ -614,8 +684,8 @@ $('packs').addEventListener('click', (e) => {
 $('pull1').onclick = () => pullOne();
 $('pack').onclick = () => pullOne();
 $('pull-ren').onclick = () => pullTen();
-$('pull-pt').onclick = () => openPtSheet();
-$('pt-btn').onclick = () => openPtSheet();
+$('pull-sr').onclick = () => pullGuaranteed('SR', 180);
+$('pull-ssr').onclick = () => pullGuaranteed('SSR', 900);
 $('ov-close').onclick = () => closeOverlay();
 $('op-skip').onclick = () => opening?.skip();
 $('fx-tog').onclick = () => {
@@ -631,17 +701,11 @@ $('snd-tog').onclick = () => {
 for (const type of ['pointerdown', 'touchend', 'click', 'keydown']) {
   addEventListener(type, sfx.unlock, { capture: true, passive: true });
 }
-document.addEventListener(
-  'click',
-  (e) => {
-    const btn = e.target.closest?.('button');
-    if (btn && !btn.disabled && btn.dataset.act !== 'fav') sfx.play('tap', { gain: 0.8 });
-  },
-  true,
-);
 $('nav-gacha').onclick = () => setView('gacha');
+$('logo').onclick = () => $('nav-gacha').click();
 $('nav-zukan').onclick = () => setView('zukan');
 $('nav-ach').onclick = () => setView('ach');
+$('nav-search').onclick = () => setView('search');
 $('zq').oninput = () => paintZukan();
 $('fq').oninput = () => paintFinder();
 $('finder-list').onclick = (e) => {
@@ -700,12 +764,17 @@ document.addEventListener('keydown', (e) => {
   else closeOverlay();
 });
 
-new IntersectionObserver(([e]) => $('pack').classList.toggle('is-off', !e.isIntersecting), { threshold: 0.01 }).observe($('pack'));
+new IntersectionObserver(([e]) => {
+  $('pack').classList.toggle('is-off', !e.isIntersecting);
+  m3d?.setVisible(e.isIntersecting || !!opening);
+}, { threshold: 0.01 }).observe($('pack'));
+addEventListener('resize', () => m3d?.resize());
 
 paintPacks();
 paintOdds();
 paintChrome();
 setView('gacha');
+homeMachine();
 
 fetch(`${import.meta.env.BASE_URL}data/channels.json`)
   .then((r) => {
@@ -721,5 +790,5 @@ fetch(`${import.meta.env.BASE_URL}data/channels.json`)
   })
   .catch((err) => {
     console.error('[data]', err);
-    $('pack-info').textContent = '채널 정보를 불러오지 못했습니다. 새로고침해 주세요.';
+    alert('채널 정보를 불러오지 못했습니다. 새로고침해 주세요.');
   });

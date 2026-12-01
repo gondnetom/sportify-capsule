@@ -16,14 +16,18 @@ export function bindHolo(el) {
     const r = el.getBoundingClientRect();
     const px = Math.min(1, Math.max(0, (x - r.left) / r.width));
     const py = Math.min(1, Math.max(0, (y - r.top) / r.height));
-    const rx = active ? (0.5 - py) * 18 : 0;
-    const ry = active ? (px - 0.5) * 22 : 0;
+    const rx = active ? (0.5 - py) * 34 : 0;
+    const ry = active ? (px - 0.5) * 42 : 0;
     const hyp = Math.sqrt((px - 0.5) ** 2 + (py - 0.5) ** 2);
     el.style.setProperty('--mx', `${(px * 100).toFixed(2)}%`);
     el.style.setProperty('--my', `${(py * 100).toFixed(2)}%`);
     el.style.setProperty('--rx', `${rx.toFixed(2)}deg`);
     el.style.setProperty('--ry', `${ry.toFixed(2)}deg`);
     el.style.setProperty('--hyp', hyp.toFixed(3));
+    // 아크릴 두께: 기울어진 반대쪽 옆면이 보인다
+    const rad = Math.PI / 180;
+    el.style.setProperty('--ex', `${(-Math.sin(ry * rad) * 26).toFixed(2)}px`);
+    el.style.setProperty('--ey', `${(5 + Math.sin(rx * rad) * 22).toFixed(2)}px`);
     el.style.setProperty('--o', active ? Math.min(1, hyp * 1.6 + 0.2).toFixed(3) : '0');
   };
 
@@ -46,6 +50,8 @@ export function cardMarkup(ch, { isNew = false, foil } = {}) {
   const desc = ch.desc?.trim() || `${ch._packName} 채널`;
   return `
     <div class="holo-card rank-${ch.rank}" style="--foil:${f.foil};--g:${f.glow}">
+      <i class="kr-tab" aria-hidden="true"><i class="kr-plate"></i><i class="kr-ring"></i></i>
+      <i class="acr" aria-hidden="true"></i>
       <div class="shell">
         <div class="face">
           <header class="head">

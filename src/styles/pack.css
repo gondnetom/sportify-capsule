@@ -354,3 +354,59 @@
 .pk-home:active .pk {
   scale: 0.96;
 }
+
+/* 메인 화면의 3D 가챠 머신 */
+.pk-home.m3d-home {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  border-radius: 20px;
+  background: radial-gradient(56% 50% at 50% 46%, #ffffff17, #fff0 72%);
+  transition: scale 0.15s var(--ease-out);
+}
+
+.pk-home.m3d-home::before {
+  content: '';
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  bottom: 1%;
+  height: 6%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #000000b3, #0000);
+  animation: m3d-shadow 3.93s ease-in-out infinite;
+}
+
+@keyframes m3d-shadow {
+  50% {
+    scale: 0.86;
+    opacity: 0.7;
+  }
+}
+
+body.lock .pk-home.m3d-home::before,
+.pk-home.m3d-home.is-off::before {
+  animation-play-state: paused;
+}
+
+.pk-home.m3d-home:active {
+  scale: 0.97;
+}
+
+.pk-home.m3d-home:not(.ready)::after {
+  content: '머신 준비 중…';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  color: var(--sub);
+}
+
+.pk-home.m3d-home .g3d {
+  position: absolute;
+  inset: 0;
+}

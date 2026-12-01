@@ -1,7 +1,7 @@
 const NAMES = [
   'tap', 'pack_in', 'cut', 'charge', 'peak', 'tear', 'slide', 'glow', 'flip',
   'reveal_n', 'reveal_r', 'reveal_sr', 'reveal_ssr', 'reveal_ur', 'reveal_lr',
-  'next', 'summary', 'fav',
+  'next', 'summary', 'fav', 'crank', 'rattle', 'drop', 'pop',
 ];
 
 const BASE = `${import.meta.env.BASE_URL}sfx/`;

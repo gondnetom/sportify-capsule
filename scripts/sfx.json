@@ -18,6 +18,10 @@
     { "name": "reveal_lr", "want": "an epic victory fanfare" },
     { "name": "next", "want": "a fast whoosh" },
     { "name": "summary", "want": "a level up jingle", "sound": "level_up/fanfare" },
-    { "name": "fav", "want": "a rocker switch on", "sound": "toggle/rocker_on" }
+    { "name": "fav", "want": "a rocker switch on", "sound": "toggle/rocker_on" },
+    { "name": "crank", "want": "a dial turned one notch", "sound": "dial/click" },
+    { "name": "rattle", "want": "two dice thrown on a wooden table", "sound": "dice/throw" },
+    { "name": "drop", "want": "a ball bouncing off a wall", "sound": "ball/bounce" },
+    { "name": "pop", "want": "a cork pulled out of a bottle with a hollow pop", "sound": "cork/bottle" }
   ]
 }
