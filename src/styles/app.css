@@ -874,6 +874,29 @@ footer {
 
 footer a {
   color: var(--link);
+  text-decoration: none;
+}
+
+.foot-credits {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.foot-credits li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.foot-credits a:hover {
+  text-decoration: underline;
 }
 
 @media (max-width: 640px) {
