@@ -90,8 +90,8 @@ function paintChrome() {
   $('hud-z').textContent = uniqueOwned().toLocaleString('ko-KR');
   $('pull-ren').disabled = !S.ten && S.pt < 150;
   $('pull-ren').innerHTML = S.ten ? '10연 뽑기' : '10연<small>150p 해금</small>';
-  $('pull-ur').disabled = S.pt < 3000;
-  $('pull-lr').disabled = S.pt < 7000;
+  $('pull-ur').disabled = S.pt < 5000;
+  $('pull-lr').disabled = S.pt < 10000;
   const mode = FX_MODES.find((m) => m.key === S.fx);
   $('fx-tog').innerHTML = `연출: <b>${mode.label}</b> ▸`;
   $('snd-tog').innerHTML = `소리: <b>${S.snd ? '켜짐' : '꺼짐'}</b>`;
@@ -334,6 +334,8 @@ const ICON = {
 const btnHtml = (icon, text) => `${icon}<span>${text}</span>`;
 const favLabel = (id) => btnHtml(ICON.heart(!!S.fav[id]), S.fav[id] ? '즐겨찾기됨' : '즐겨찾기');
 
+let sharing = false;
+
 /** 카드 아래 채널 보기 / 즐겨찾기 / 공유하기. host 는 position 이 있는 컨테이너 */
 function mountCardLinks(host, card) {
   const url = channelUrl(card);
@@ -356,14 +358,10 @@ function mountCardLinks(host, card) {
       btn.innerHTML = favLabel(card.id);
       return;
     }
-    btn.disabled = true;
-    const res = await shareKeyring(card);
-    btn.disabled = false;
-    const msg = { saved: '이미지 저장 · 링크 복사됨', copied: '링크 복사됨', retry: '한 번 더 눌러 주세요', fail: '공유 실패' }[res];
-    if (msg) {
-      btn.innerHTML = btnHtml(ICON.share, msg);
-      setTimeout(() => btn.isConnected && (btn.innerHTML = btnHtml(ICON.share, '공유하기')), 1800);
-    }
+    if (sharing) return;
+    sharing = true;
+    await shareKeyring(card);
+    sharing = false;
   };
   // 연출이 끝난 뒤 한가할 때 공유 이미지를 만들어 둔다
   const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 300));
@@ -639,8 +637,8 @@ function rankReward(rank, goal, total) {
 
 /** 지명해서 모으는 세트. 높은 랭크 멤버가 많을수록 보상이 크다 */
 function setReward(members) {
-  const pay = { N: 140, R: 280, SR: 490, SSR: 840, UR: 1400, LR: 2240 };
-  return 700 + members.reduce((sum, c) => sum + (pay[c.rank] || 140), 0);
+  const pay = { N: 105, R: 210, SR: 370, SSR: 630, UR: 1050, LR: 1680 };
+  return 525 + members.reduce((sum, c) => sum + (pay[c.rank] || 105), 0);
 }
 
 function achGroups() {
@@ -833,8 +831,8 @@ $('packs').addEventListener('click', (e) => {
 $('pull1').onclick = () => pullOne();
 $('pack').onclick = () => pullOne();
 $('pull-ren').onclick = () => pullTen();
-$('pull-ur').onclick = () => pullGuaranteed('UR', 3000);
-$('pull-lr').onclick = () => pullGuaranteed('LR', 7000);
+$('pull-ur').onclick = () => pullGuaranteed('UR', 5000);
+$('pull-lr').onclick = () => pullGuaranteed('LR', 10000);
 $('ov-close').onclick = () => !opening && closeOverlay();
 $('op-skip').onclick = () => opening?.skip();
 $('fx-tog').onclick = () => {
