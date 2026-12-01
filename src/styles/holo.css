@@ -68,14 +68,17 @@
   display: flex;
   align-items: center;
   gap: 3cqw;
-  padding: 5cqw 5.5cqw 0;
+  padding: 3.6cqw 4.5cqw 3.6cqw 5.5cqw;
   min-width: 0;
+  background: linear-gradient(180deg, #ffffff, #e9e9e9);
+  box-shadow: inset 0 -0.6cqw 0 #0000001f;
 }
 
 .holo-card .head h2 {
   flex: 1;
   min-width: 0;
   margin: 0;
+  color: #111;
   font-size: 8cqw;
   font-weight: 800;
   line-height: 1.2;

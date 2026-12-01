@@ -462,27 +462,45 @@
   }
 }
 
-/* 10연 요약 */
+/* 10연 요약: 260px 풀 카드를 셀 너비에 맞게 축소해 1회 뽑기 카드와 같은 비율 */
 .op-grid {
+  --grid-card-w: 260px;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
-  width: min(960px, 100%, calc(170vh - 440px));
-  align-content: center;
+  width: min(960px, 100%, calc(100dvh - 200px));
+  align-content: start;
   perspective: 900px;
-}
-
-.op-grid .holo-card {
-  width: 100%;
-}
-
-.op-grid .holo-card :is(.desc, .subs small, .subs em) {
-  display: none;
+  padding: 4px 0 8px;
+  overflow-y: auto;
+  max-height: 100%;
+  -webkit-overflow-scrolling: touch;
 }
 
 .op-grid .cell {
+  min-width: 0;
   animation: cell-in 0.4s cubic-bezier(0.2, 1.3, 0.4, 1) both;
   animation-delay: calc(var(--i) * 45ms);
+}
+
+.op-grid .cell-inner {
+  container-type: inline-size;
+  width: 100%;
+  aspect-ratio: var(--card-ratio);
+  position: relative;
+  overflow: hidden;
+  border-radius: 6.5% / 4.6%;
+}
+
+.op-grid .cell-inner .holo-card {
+  --card-w: var(--grid-card-w);
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: var(--grid-card-w);
+  translate: -50% 0;
+  transform: scale(calc(100cqw / var(--grid-card-w)));
+  transform-origin: top center;
 }
 
 @keyframes cell-in {
@@ -493,8 +511,16 @@
   }
 }
 
+@media (max-width: 720px) {
+  .op-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+
 @media (max-width: 520px) {
   .op-grid {
-    gap: 6px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
 }

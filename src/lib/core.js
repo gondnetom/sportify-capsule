@@ -1,7 +1,7 @@
 export const PACKS = [
   { key: 'all', name: '전체', cost: 0, color: '#e8002d' },
   { key: 'game', name: '게임·실황', cost: 100, color: '#16a34a' },
-  { key: 'vtuber', name: '버츄얼', cost: 100, color: '#1a73e8' },
+  { key: 'vtuber', name: '버튜버', cost: 100, color: '#1a73e8' },
   { key: 'music', name: '음악·K-POP', cost: 100, color: '#00a3a3' },
   { key: 'entertain', name: '예능·토크', cost: 100, color: '#f57c00' },
   { key: 'knowledge', name: '지식·교양', cost: 100, color: '#5e35b1' },

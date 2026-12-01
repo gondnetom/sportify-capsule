@@ -54,7 +54,7 @@ const fx = new FxCanvas($('op-canvas'));
 
 let S = loadSave();
 if (!PACKS.some((p) => p.key === S.pack)) S.pack = 'all';
-if (!FX_MODES.some((m) => m.key === S.fx)) S.fx = 'all';
+if (!FX_MODES.some((m) => m.key === S.fx)) S.fx = 'sr';
 sfx.setMuted(!S.snd);
 let zMode = 'own';
 let view = 'gacha';

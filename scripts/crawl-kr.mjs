@@ -33,6 +33,10 @@ const args = Object.fromEntries(
 const BUDGET = Number(args.budget || 9000);
 const TOP_N = Number(args.top || 10000);
 const MIN_SUBS = 10000;
+/** 버튜버는 작은 채널도 넣는다 (상위 N 명 제한에도 포함되지 않음) */
+const VT_MIN_SUBS = Number(args['vt-min'] || 500);
+/** --vt: 버튜버 검색·확장에만 쿼터를 쓴다 */
+const VT_ONLY = !!args.vt;
 const PARALLEL = 6;
 
 /** 순위 구간(상위 비율) → 레어도. rate 는 뽑기 확률(%) */
@@ -53,6 +57,16 @@ const SEARCH_SEEDS = [
   '주식', '코미디', '애니메이션', '웹드라마',
 ];
 
+const VT_SEARCH_SEEDS = [
+  '버튜버', '버츄얼 유튜버', '버츄얼 스트리머', '버튜버 노래', '버튜버 데뷔',
+  '버튜버 게임', '버츄얼 아이돌', '개인세 버튜버', '버튜버 클립', 'VTuber KR',
+];
+
+/** 유명 소속·그룹이 빠지지 않도록 이름으로도 한 번씩 찾는다 (관련도순만) */
+const VT_NAME_SEEDS = [
+  '스텔라이브', '이세계아이돌', '왁타버스', '아이리 칸나', '니지산지 KR', '버추얼 걸그룹', '버추얼 보이그룹', '치지직 버튜버',
+];
+
 const SEED_IDS = [
   'UCOmHUn--16B90oW2L6FRR3A', // BLACKPINK
   'UCLkAepWjdylmXSltofFvsYQ', // BANGTANTV
@@ -64,9 +78,13 @@ const SEED_IDS = [
   'UCcdwLMPsaU2ezNSJU1nFoBQ', // Pinkfong
 ];
 
-const KEY = process.env.YT_API_KEY;
+/** YT_API_KEY, YT_API_KEY_2, ... — 한 키의 쿼터가 끝나면 다음 키로 넘어간다 (BUDGET 은 키마다 적용) */
+const KEYS = Object.entries(process.env)
+  .filter(([k, v]) => /^YT_API_KEY(_\d+)?$/.test(k) && v)
+  .sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true }))
+  .map(([, v]) => v);
 const onlyBuild = !!args.build;
-if (!KEY && !onlyBuild) {
+if (!KEYS.length && !onlyBuild) {
   console.error('YT_API_KEY 가 없습니다. .env 에 YT_API_KEY=... 를 넣고 `npm run data:crawl` 로 실행하세요.');
   process.exit(1);
 }
@@ -74,23 +92,37 @@ if (!KEY && !onlyBuild) {
 class QuotaError extends Error {}
 
 let used = 0;
+let usedTotal = 0;
+let keyIdx = 0;
+const nextKey = (why) => {
+  keyIdx++;
+  used = 0;
+  if (keyIdx < KEYS.length) console.log(`  키 ${keyIdx}번 ${why} → 키 ${keyIdx + 1}번으로 계속`);
+};
 async function yt(endpoint, params, cost = 1) {
-  if (used + cost > BUDGET) throw new QuotaError('budget');
-  used += cost;
-  const res = await fetch(`${API}/${endpoint}?${new URLSearchParams(params)}`, {
-    headers: { 'x-goog-api-key': KEY },
-  });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const reason = body?.error?.errors?.[0]?.reason || String(res.status);
-    if (reason === 'quotaExceeded' || reason === 'dailyLimitExceeded' || reason === 'rateLimitExceeded') {
-      throw new QuotaError(reason);
+  for (;;) {
+    if (keyIdx >= KEYS.length) throw new QuotaError('budget');
+    if (used + cost > BUDGET) {
+      nextKey('예산 도달');
+      continue;
     }
+    used += cost;
+    usedTotal += cost;
+    const res = await fetch(`${API}/${endpoint}?${new URLSearchParams(params)}`, {
+      headers: { 'x-goog-api-key': KEYS[keyIdx] },
+    });
+    const body = await res.json().catch(() => ({}));
+    if (res.ok) return body;
+    const reason = body?.error?.errors?.[0]?.reason || String(res.status);
+    if (reason === 'quotaExceeded' || reason === 'dailyLimitExceeded') {
+      nextKey('쿼터 소진');
+      continue;
+    }
+    if (reason === 'rateLimitExceeded') throw new QuotaError(reason);
     const err = new Error(`${endpoint} ${reason}`);
     err.reason = reason;
     throw err;
   }
-  return body;
 }
 
 const load = () => {
@@ -109,10 +141,25 @@ const save = () => {
 /** 한글 표기가 없는 국내 기업·키즈 채널 등 휴리스틱으로 못 잡는 채널 */
 const KR_ALLOW = new Set(SEED_IDS);
 
+/** 설명에 단서가 없어 키워드로 못 잡는 버츄얼 채널 (scripts/vtuber-ids.json) */
+const VT_IDS = new Set(Object.keys(JSON.parse(fs.readFileSync(path.join(__dirname, 'vtuber-ids.json'), 'utf8'))));
+const VTUBER = new RegExp(
+  [
+    '버튜버', '버츄얼', '버추얼', '브이튜버', '가상\\s?(유튜버|아이돌|스트리머)', 'v\\s?-?tuber', 'v\\s?streamer',
+    'virtual\\s?(youtuber|streamer|idol|artist|singer)', 'live2d', '라이브2d', '개인세', '기업세',
+    '(^|[\\s/|·(\\[])(마마|파파|mama|papa|리깅|rigging)\\s*[:：]',
+    '스텔라이브', 'stellive', '이세계\\s?아이돌', 'isegye', '이세돌', '왁타버스', 'waktaverse',
+    '홀로라이브', 'hololive', '니지산지', 'nijisanji', 'plave', '플레이브', 'vrecord', '브이레코드', 'vlyz',
+  ].join('|'),
+  'i',
+);
+const isVtuber = (id, c) => VT_IDS.has(id) || VTUBER.test(`${c.t} ${c.h} ${c.d}`);
+
 const HANGUL = /[\uac00-\ud7a3]/;
 const KR_HINT = /\bkorea|k-?pop|seoul|대한민국/i;
 const isKorean = (id, c) => {
-  if (c.t == null || c.s < MIN_SUBS || / - (Topic|주제)$/.test(c.t)) return false;
+  if (c.t == null || / - (Topic|주제)$/.test(c.t)) return false;
+  if (c.s < (isVtuber(id, c) ? VT_MIN_SUBS : MIN_SUBS)) return false;
   if (KR_ALLOW.has(id)) return true;
   if (c.country && c.country !== 'KR') return false;
   return (
@@ -145,8 +192,8 @@ async function fetchPending(force = false) {
       const st = it.statistics || {};
       const th = sn.thumbnails || {};
       const s = st.hiddenSubscriberCount ? 0 : Number(st.subscriberCount || 0);
-      if (s < MIN_SUBS) {
-        S.ch[it.id] = { kr: false, s };
+      if (s < VT_MIN_SUBS) {
+        S.ch[it.id] = { kr: false, s, vtc: 1 };
         continue;
       }
       const c = {
@@ -160,6 +207,10 @@ async function fetchPending(force = false) {
         i: (th.high || th.medium || th.default || {}).url || '',
         tp: (it.topicDetails?.topicCategories || []).map((u) => u.split('/').pop()),
       };
+      if (s < MIN_SUBS && !isVtuber(it.id, c)) {
+        S.ch[it.id] = { kr: false, s, vtc: 1 };
+        continue;
+      }
       c.kr = isKorean(it.id, c);
       S.ch[it.id] = c;
     }
@@ -168,11 +219,16 @@ async function fetchPending(force = false) {
   }
 }
 
-async function expand(id) {
+async function expand(id, pages = 1) {
   const found = [];
   try {
-    const r = await yt('subscriptions', { part: 'snippet', channelId: id, maxResults: '50' });
-    for (const it of r.items || []) found.push(it.snippet?.resourceId?.channelId);
+    let pageToken = '';
+    for (let p = 0; p < pages; p++) {
+      const r = await yt('subscriptions', { part: 'snippet', channelId: id, maxResults: '50', ...(pageToken && { pageToken }) });
+      for (const it of r.items || []) found.push(it.snippet?.resourceId?.channelId);
+      pageToken = r.nextPageToken;
+      if (!pageToken) break;
+    }
   } catch (e) {
     if (e instanceof QuotaError) throw e;
   }
@@ -192,20 +248,26 @@ async function crawl() {
     queue(JSON.parse(fs.readFileSync(path.join(__dirname, 'seed-ids.json'), 'utf8')));
   } catch {}
   const stale = Object.entries(S.ch)
-    .filter(([, c]) => c.t == null && c.s >= MIN_SUBS)
+    .filter(([, c]) => c.t == null && (c.s >= MIN_SUBS || (c.s >= VT_MIN_SUBS && !c.vtc)))
     .map(([id]) => id);
   if (stale.length) {
-    console.log(`예전 기준으로 해외 처리된 ${stale.length.toLocaleString()}개 채널 정보 다시 받기`);
+    console.log(`예전 기준으로 제외된 ${stale.length.toLocaleString()}개 채널 정보 다시 받기 (버츄얼 여부 확인)`);
     for (const id of stale) delete S.ch[id];
     queue(stale);
   }
-  for (const q of args['no-search'] ? [] : SEARCH_SEEDS) {
-    if (S.searched[q]) continue;
+  // 버튜버는 관련도순 + 최신순(갓 데뷔한 작은 채널)으로 찾는다
+  const searches = [
+    ...VT_NAME_SEEDS.map((q) => ({ q, order: 'relevance', key: `vt:${q}:relevance` })),
+    ...VT_SEARCH_SEEDS.flatMap((q) => ['relevance', 'date'].map((order) => ({ q, order, key: `vt:${q}:${order}` }))),
+    ...(VT_ONLY ? [] : SEARCH_SEEDS.map((q) => ({ q, order: 'viewCount', key: q }))),
+  ];
+  for (const { q, order, key } of args['no-search'] ? [] : searches) {
+    if (S.searched[key]) continue;
     let r;
     try {
       r = await yt(
         'search',
-        { part: 'snippet', type: 'channel', q, regionCode: 'KR', relevanceLanguage: 'ko', order: 'viewCount', maxResults: '50' },
+        { part: 'snippet', type: 'channel', q, regionCode: 'KR', relevanceLanguage: 'ko', order, maxResults: '50' },
         100,
       );
     } catch (e) {
@@ -214,29 +276,30 @@ async function crawl() {
       break;
     }
     queue((r.items || []).map((it) => it.snippet?.channelId));
-    S.searched[q] = 1;
+    S.searched[key] = 1;
     save();
   }
   await fetchPending(true);
 
   let rounds = 0;
   for (;;) {
+    // 버츄얼의 구독 목록에는 다른 버츄얼이 많아서 먼저 확장한다
+    const vt = ([id, c]) => (isVtuber(id, c) ? 1 : 0);
     const frontier = Object.entries(S.ch)
-      .filter(([id, c]) => c.kr && !S.expanded[id])
-      .sort((a, b) => b[1].s - a[1].s)
-      .slice(0, PARALLEL)
-      .map(([id]) => id);
+      .filter(([id, c]) => c.kr && !S.expanded[id] && (!VT_ONLY || vt([id, c])))
+      .sort((a, b) => vt(b) - vt(a) || b[1].s - a[1].s)
+      .slice(0, PARALLEL);
     if (!frontier.length) {
       if (!S.pending.length) break;
       await fetchPending(true);
       continue;
     }
-    await Promise.all(frontier.map(expand));
+    await Promise.all(frontier.map((e) => expand(e[0], vt(e) ? 3 : 1)));
     await fetchPending();
     if (++rounds % 20 === 0) {
       save();
       const kr = Object.values(S.ch).filter((c) => c.kr).length;
-      console.log(`  ${used} units · 국내 채널 ${kr.toLocaleString()}개 발견 · 확장 ${Object.keys(S.expanded).length}`);
+      console.log(`  ${usedTotal} units · 국내 채널 ${kr.toLocaleString()}개 발견 · 확장 ${Object.keys(S.expanded).length}`);
     }
   }
 }
@@ -248,10 +311,8 @@ const PACK_TOPICS = {
   knowledge: /Knowledge|Technology|Society|Politics|Business|Military|Religion|Science|Education/i,
   entertain: /Entertainment|Film|Humour|Television|Performing_arts/i,
 };
-const VTUBER = /버튜버|버츄얼|버추얼|브이튜버|vtuber|v-tuber|virtual youtuber/i;
-
-function packOf(c) {
-  if (VTUBER.test(`${c.t} ${c.d.slice(0, 300)}`)) return 'vtuber';
+function packOf(id, c) {
+  if (isVtuber(id, c)) return 'vtuber';
   const score = Object.fromEntries(Object.keys(PACK_TOPICS).map((k) => [k, 0]));
   for (const t of c.tp) for (const [k, re] of Object.entries(PACK_TOPICS)) if (re.test(t)) score[k]++;
   if (score.game) return 'game';
@@ -275,10 +336,11 @@ const iconToken = (url) => {
 
 function build() {
   for (const [id, c] of Object.entries(S.ch)) c.kr = isKorean(id, c);
+  let general = 0;
   const list = Object.entries(S.ch)
     .filter(([, c]) => c.kr)
     .sort((a, b) => b[1].s - a[1].s || b[1].v - a[1].v)
-    .slice(0, TOP_N);
+    .filter(([id, c]) => isVtuber(id, c) || general++ < TOP_N);
   const n = list.length;
   const cut = TIERS.map((t) => Math.max(1, Math.round(n * t.share)));
   const tierAt = (i) => TIERS[cut.findIndex((c) => i < c)].key;
@@ -286,7 +348,7 @@ function build() {
   const rows = list.map(([id, c], i) => [
     id,
     c.t,
-    PACKS.indexOf(packOf(c)),
+    PACKS.indexOf(packOf(id, c)),
     c.s,
     tierAt(i),
     c.h.replace(/^@/, ''),
@@ -327,9 +389,9 @@ if (!onlyBuild) {
       save();
       throw e;
     }
-    console.log(e.message === 'budget' ? `예산(${BUDGET} units) 도달 — 다음 실행에서 이어집니다.` : `YouTube 쿼터 소진(${e.message}) — 내일 이어서 실행하세요.`);
+    console.log(e.message === 'budget' ? `모든 키(${KEYS.length}개)의 예산·쿼터 소진 — 다음 실행에서 이어집니다.` : `YouTube 요청 제한(${e.message}) — 잠시 뒤 다시 실행하세요.`);
   }
   save();
-  console.log(`이번 실행 사용량 약 ${used.toLocaleString()} units`);
+  console.log(`이번 실행 사용량 약 ${usedTotal.toLocaleString()} units`);
 }
 build();

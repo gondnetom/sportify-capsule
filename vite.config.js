@@ -22,7 +22,9 @@ export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const leaked = Object.keys(env).filter((k) => k.startsWith('VITE_') && /KEY|SECRET|TOKEN/i.test(k));
   if (leaked.length) throw new Error(`${leaked.join(', ')}: VITE_ 접두사 변수는 브라우저에 노출됩니다. 접두사를 빼세요.`);
-  const secrets = [env.YT_API_KEY].filter(Boolean);
+  const secrets = Object.entries(env)
+    .filter(([k, v]) => /^YT_API_KEY(_\d+)?$/.test(k) && v)
+    .map(([, v]) => v);
 
   return {
     root: '.',

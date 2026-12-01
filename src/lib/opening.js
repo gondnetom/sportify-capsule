@@ -322,7 +322,7 @@ export function runOpening({ overlay, body, fxLayer, fx, pack, results, cardHtml
   function showSummary() {
     if (aborted) return;
     scene.innerHTML = `<div class="op-grid">${results
-      .map((r, i) => `<div class="cell" style="--i:${i}">${cardHtml(r)}</div>`)
+      .map((r, i) => `<div class="cell" style="--i:${i}"><div class="cell-inner">${cardHtml(r)}</div></div>`)
       .join('')}</div>`;
     scene.querySelectorAll('.holo-card').forEach(bindHolo);
     setLevel(best);
@@ -432,33 +432,12 @@ export function runOpening({ overlay, body, fxLayer, fx, pack, results, cardHtml
       { duration: 460, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'forwards' },
     );
 
-    const els = [...cardsEl.querySelectorAll('.op-card')];
     if (!multi) {
-      await reveal(els[0], results[0], true);
+      await reveal(cardsEl.querySelector('.op-card'), results[0], true);
     } else {
-      count.hidden = false;
-      for (let i = 0; i < els.length; i++) {
-        if (aborted) return;
-        count.textContent = `${i + 1} / ${els.length}`;
-        await reveal(els[i], results[i], false);
-        if (i < els.length - 1) {
-          sayHint('탭해서 다음 카드');
-          await waitTap();
-          sayHint('');
-          sound('next');
-          anim(
-            els[i],
-            [
-              { translate: '0 0', rotate: '0deg' },
-              { translate: '-120vw 8vh', rotate: '-20deg' },
-            ],
-            { duration: 360, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' },
-          );
-          await wait(110);
-        }
-      }
-      sayHint('탭해서 결과 보기');
-      await waitTap();
+      cardsEl.remove();
+      pk.remove();
+      if (live()) playReveal(best);
       showSummary();
     }
     finish();
