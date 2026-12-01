@@ -30,27 +30,47 @@
 
 /* 아크릴 키링: 인쇄된 카드 바깥의 투명 판 + 두께(옆면) + 고리 */
 .holo-card {
-  --ex: 0px;
+  --ex: 4px;
   --ey: 5px;
   --acr-edge: #cfe6f2;
 }
 
 .holo-card .acr,
-.holo-card .kr-plate {
+.holo-card .kr-plate,
+.holo-card .kr-edge,
+.holo-card .kr-hole {
   position: absolute;
   pointer-events: none;
+  transition: box-shadow 120ms ease-out;
+}
+
+.holo-card .acr,
+.holo-card .kr-plate {
   background:
     linear-gradient(140deg, #ffffff66, #ffffff12 32%, #ffffff08 58%, #ffffff3d 82%, #ffffff14),
     #dff1fb1f;
-  box-shadow:
-    inset 0 0 0 1.5px #ffffffb3,
-    inset 0 0 14px #ffffff2e,
+}
+
+/* 옆면(두께): 기울인 반대쪽으로 판을 몇 겹 밀어 그린다 */
+.holo-card .acr,
+.holo-card .kr-edge {
+  --side:
     calc(var(--ex) * 0.25) calc(var(--ey) * 0.25) 0 #e6f4fbd9,
     calc(var(--ex) * 0.5) calc(var(--ey) * 0.5) 0 #d3e9f4cf,
     calc(var(--ex) * 0.75) calc(var(--ey) * 0.75) 0 #c0dceac4,
     var(--ex) var(--ey) 0 #a9cadcb8,
     calc(var(--ex) * 1.2) calc(var(--ey) * 1.2 + 16px) 34px #0000006b;
-  transition: box-shadow 120ms ease-out;
+}
+
+.holo-card .acr {
+  box-shadow:
+    inset 0 0 0 1.5px #ffffffb3,
+    inset 0 0 14px #ffffff2e,
+    var(--side);
+}
+
+.holo-card .kr-edge {
+  box-shadow: var(--side);
 }
 
 .holo-card .acr {
@@ -77,25 +97,35 @@
   pointer-events: none;
 }
 
+/* mask 는 바깥 그림자까지 잘라 버리므로, 두께는 구멍 없는 .kr-edge 가 맡고
+   판(.kr-plate)만 구멍을 뚫는다. 바깥 그림자는 자기 영역 안에는 그려지지 않아 구멍이 비어 보인다. */
+.holo-card .kr-edge,
 .holo-card .kr-plate {
   inset: 0;
   border-radius: 50% 50% 22% 22%;
+}
+
+.holo-card .kr-plate {
+  box-shadow:
+    inset 0 0 0 1.5px #ffffffb3,
+    inset -2px -3px 5px #7fa3b84d,
+    inset 2px 2px 3px #ffffff40;
   -webkit-mask: radial-gradient(circle closest-side at 50% 38%, #0000 0 46%, #000 52%);
   mask: radial-gradient(circle closest-side at 50% 38%, #0000 0 46%, #000 52%);
 }
 
-/* 고리의 아래쪽 호가 구멍(가운데 38%)을 지난다 */
-.holo-card .kr-ring {
-  position: absolute;
+/* 고리 구멍 안쪽 벽: 옆면과 같은 방향으로 보인다 */
+.holo-card .kr-hole {
   left: 50%;
-  top: -8%;
-  width: 46%;
+  top: 38%;
+  width: 37.4%;
   aspect-ratio: 1;
-  translate: -50% 0;
+  translate: -50% -50%;
   border-radius: 50%;
-  border: 3.2px solid #c9ced6;
-  border-color: #f4f6f8 #9aa3ad #7b848f #e3e7ec;
-  box-shadow: 0 2px 4px #0006, inset 0 0 2px #0005;
+  box-shadow:
+    inset 0 0 0 1px #ffffff99,
+    inset calc(var(--ex) * 0.5) calc(var(--ey) * 0.5) 0 #d3e9f4cf,
+    inset var(--ex) var(--ey) 0 #a9cadcb8;
 }
 
 .holo-card .shell::before {

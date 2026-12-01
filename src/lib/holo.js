@@ -1,3 +1,6 @@
+/** 가만히 있을 때도 살짝 옆에서 보는 시점이라 아크릴 옆면이 보인다 (holo.css --ex 기본값과 같게) */
+const REST_EX = 4;
+
 export function bindHolo(el) {
   if (!el || el.dataset.holoBound) return;
   el.dataset.holoBound = '1';
@@ -26,7 +29,7 @@ export function bindHolo(el) {
     el.style.setProperty('--hyp', hyp.toFixed(3));
     // 아크릴 두께: 기울어진 반대쪽 옆면이 보인다
     const rad = Math.PI / 180;
-    el.style.setProperty('--ex', `${(-Math.sin(ry * rad) * 26).toFixed(2)}px`);
+    el.style.setProperty('--ex', `${(REST_EX - Math.sin(ry * rad) * 26).toFixed(2)}px`);
     el.style.setProperty('--ey', `${(5 + Math.sin(rx * rad) * 22).toFixed(2)}px`);
     el.style.setProperty('--o', active ? Math.min(1, hyp * 1.6 + 0.2).toFixed(3) : '0');
   };
@@ -50,7 +53,7 @@ export function cardMarkup(ch, { isNew = false, foil } = {}) {
   const desc = ch.desc?.trim() || `${ch._packName} 채널`;
   return `
     <div class="holo-card rank-${ch.rank}" style="--foil:${f.foil};--g:${f.glow}">
-      <i class="kr-tab" aria-hidden="true"><i class="kr-plate"></i><i class="kr-ring"></i></i>
+      <i class="kr-tab" aria-hidden="true"><i class="kr-edge"></i><i class="kr-plate"></i><i class="kr-hole"></i></i>
       <i class="acr" aria-hidden="true"></i>
       <div class="shell">
         <div class="face">
