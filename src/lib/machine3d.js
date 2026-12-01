@@ -418,7 +418,8 @@ export class Machine3D {
     const pts = [];
     let tries = 0;
     while (pts.length < 20 && tries++ < 4000) {
-      const p = new THREE.Vector3(mix(-0.37, 0.37, Math.random()), mix(1.4, 1.9, Math.random() ** 1.6), mix(0.05, 0.55, Math.random()));
+      // 유리 바닥(y≈1.28) 근처에 두면 아래 몸체 밖으로 삐져나온다
+      const p = new THREE.Vector3(mix(-0.37, 0.37, Math.random()), mix(1.5, 1.98, Math.random() ** 1.6), mix(0.05, 0.55, Math.random()));
       if (pts.every((q) => q.distanceTo(p) > r * 1.95)) pts.push(p);
     }
     this.globe = pts.map((p, i) => ({
@@ -443,21 +444,15 @@ export class Machine3D {
       m.frustumCulled = false;
       this.root.add(m);
     }
-    this.placeGlobe(0);
+    this.placeGlobe();
   }
 
-  placeGlobe(a) {
-    const o = (this.tmpObj ||= new THREE.Object3D());
+  placeGlobe() {
+    const o = new THREE.Object3D();
     o.scale.setScalar(this.globeScale);
     for (const it of this.globe) {
-      const { p, r } = it;
-      if (a) {
-        o.position.set(p.x + (Math.random() - 0.5) * 0.03 * a, p.y + Math.random() * 0.035 * a, p.z + (Math.random() - 0.5) * 0.03 * a);
-        o.rotation.set(r.x + (Math.random() - 0.5) * 0.5 * a, r.y, r.z + (Math.random() - 0.5) * 0.5 * a);
-      } else {
-        o.position.copy(p);
-        o.rotation.copy(r);
-      }
+      o.position.copy(it.p);
+      o.rotation.copy(it.r);
       o.updateMatrix();
       it.dn.setMatrixAt(it.di, o.matrix);
       this.globeUp.setMatrixAt(it.ui, o.matrix);
@@ -592,11 +587,6 @@ export class Machine3D {
     }, ease.inOut).then(() => {
       this.handle.rotation.z = 0;
     });
-  }
-
-  /** 위쪽 캡슐 더미가 드르륵 흔들린다 */
-  rattle(dur, amp = 1) {
-    return this.tween(dur, (k) => this.placeGlobe(k >= 1 ? 0 : Math.sin(k * Math.PI) * amp), ease.lin);
   }
 
   /**
@@ -818,6 +808,8 @@ export class Machine3D {
       floating = a > 0 || goal > 0;
     }
     this.renderer.render(this.scene, this.camera);
+    // 트윈이 dim/setPose 로 wake() 를 불러 이미 예약됐으면 또 예약하지 않는다 (루프가 갈라져 프레임마다 두 배로 불어남)
+    if (this.raf) return;
     if (floating || this.tweens.size || this.behaviors.size) this.raf = requestAnimationFrame(this.tick);
   }
 }
