@@ -316,7 +316,7 @@ export function runOpening({ overlay, body, fxLayer, fx, pack, results, cardHtml
     await wait(Jc.stop + 240);
     focus(false);
     const holo = el.querySelector('.holo-card');
-    if (holo) bindHolo(holo);
+    if (holo) bindHolo(holo, { follow: true });
   }
 
   function showSummary() {

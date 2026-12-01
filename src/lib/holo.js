@@ -1,9 +1,28 @@
 /** 가만히 있을 때도 살짝 옆에서 보는 시점이라 아크릴 옆면이 보인다 (holo.css --ex 기본값과 같게) */
 const REST_EX = 4;
 
-export function bindHolo(el) {
+/** 카드 밖 커서의 기울기: 카드 가장자리에서 이 비율만큼 기울고, 화면 끝에서 최대가 된다 */
+const EDGE_TILT = 0.6;
+
+/** 커서 위치를 카드 기준 -1..1 로. 카드 안은 EDGE_TILT 까지, 카드 밖은 화면 끝까지 나머지를 쓴다 */
+function reach(p, lo, hi, max) {
+  const c = (lo + hi) / 2;
+  const half = (hi - lo) / 2;
+  const d = p - c;
+  const a = Math.abs(d);
+  if (a <= half) return (d / half) * EDGE_TILT;
+  const room = Math.max(1, (d < 0 ? c : max - c) - half);
+  return Math.sign(d) * Math.min(1, EDGE_TILT + ((1 - EDGE_TILT) * (a - half)) / room);
+}
+
+/**
+ * follow: 크게 보는 한 장. 마우스가 카드 밖 어디에 있어도 커서를 따라 기운다.
+ * (forEach(bindHolo) 로도 불리므로 두 번째 인자가 객체일 때만 옵션으로 본다)
+ */
+export function bindHolo(el, opts) {
   if (!el || el.dataset.holoBound) return;
   el.dataset.holoBound = '1';
+  const follow = typeof opts === 'object' && opts?.follow;
 
   let frame = 0;
   let next = null;
@@ -17,8 +36,15 @@ export function bindHolo(el) {
   };
   const apply = (x, y, active) => {
     const r = el.getBoundingClientRect();
-    const px = Math.min(1, Math.max(0, (x - r.left) / r.width));
-    const py = Math.min(1, Math.max(0, (y - r.top) / r.height));
+    let px;
+    let py;
+    if (follow) {
+      px = 0.5 + reach(x, r.left, r.right, innerWidth) / 2;
+      py = 0.5 + reach(y, r.top, r.bottom, innerHeight) / 2;
+    } else {
+      px = Math.min(1, Math.max(0, (x - r.left) / r.width));
+      py = Math.min(1, Math.max(0, (y - r.top) / r.height));
+    }
     const rx = active ? (0.5 - py) * 34 : 0;
     const ry = active ? (px - 0.5) * 42 : 0;
     const hyp = Math.sqrt((px - 0.5) ** 2 + (py - 0.5) ** 2);
@@ -40,9 +66,27 @@ export function bindHolo(el) {
   };
   const onLeave = () => set(0, 0, false);
 
+  if (follow) {
+    const onWinMove = (e) => {
+      if (!el.isConnected) return unbind();
+      if (e.pointerType === 'mouse') set(e.clientX, e.clientY, true);
+    };
+    const onWinOut = (e) => {
+      if (!e.relatedTarget) onLeave();
+    };
+    const unbind = () => {
+      removeEventListener('pointermove', onWinMove);
+      document.removeEventListener('pointerout', onWinOut);
+    };
+    addEventListener('pointermove', onWinMove, { passive: true });
+    document.addEventListener('pointerout', onWinOut);
+  }
+
   el.addEventListener('pointermove', onMove);
   el.addEventListener('pointerenter', onMove);
-  el.addEventListener('pointerleave', onLeave);
+  el.addEventListener('pointerleave', (e) => {
+    if (!(follow && e.pointerType === 'mouse')) onLeave();
+  });
   el.addEventListener('touchmove', onMove, { passive: true });
   el.addEventListener('touchend', onLeave);
 }
@@ -57,10 +101,10 @@ export function cardMarkup(ch, { isNew = false, foil } = {}) {
       <i class="acr" aria-hidden="true"></i>
       <div class="shell">
         <div class="face">
-          <header class="head">
+          <div class="head">
             <h2>${escapeHtml(ch.name)}</h2>
             <span class="rank-tag">${ch.rank}</span>
-          </header>
+          </div>
           <div class="art">
             <img alt="" src="${ch._icon}" loading="lazy" referrerpolicy="no-referrer" />
             ${isNew ? '<span class="new">NEW</span>' : ''}

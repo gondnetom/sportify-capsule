@@ -128,7 +128,7 @@ function drawPoster(g, w, h, pack) {
   g.fillStyle = '#fff';
   g.fillRect(w * 0.12, h * 0.86, w * 0.76, h * 0.085);
   g.fillStyle = '#111';
-  const tag = '최애를 뽑을때까지 가자!';
+  const tag = '최애를 뽑을때까지 가챠!';
   let tagSize = w * 0.06;
   g.font = `900 ${Math.round(tagSize)}px "Pretendard JP", sans-serif`;
   while (g.measureText(tag).width > w * 0.7 && tagSize > 10) {

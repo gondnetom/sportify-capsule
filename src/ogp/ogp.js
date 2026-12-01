@@ -15,10 +15,11 @@ export const OGP = {
   glow: ['#ff00332e', '#3ea6ff14'],
   logoSide: 'left',
   logo: { x: 72, y: 104, size: 92, name: 'Youtuber', sub: '캡슐 가챠' },
-  catchphrase: ['최애를', '뽑을때까지 가자!'],
+  catchphrase: ['최애를', '뽑을때까지 가챠!'],
   pill: '몇번이든 도전하자!',
+  domain: 'ytcapsule.fun',
   machine: {
-    pack: 'all',
+    pack: 'game',
     shiftX: 300,
     target: [0.1, 1.25, 0.4],
     dir: [0.55, 0.22, 1],
@@ -151,6 +152,14 @@ function text(g, logo) {
   g.fillStyle = '#fff';
   g.textAlign = 'center';
   g.fillText(OGP.pill, px + pw / 2, 497);
+
+  // 도메인
+  g.textAlign = left ? 'left' : 'right';
+  g.font = `700 28px ${FONT}`;
+  g.fillStyle = '#ffffff8c';
+  g.letterSpacing = '1px';
+  g.fillText(OGP.domain, left ? x0 + 4 : x0 - 4, 582);
+  g.letterSpacing = '0px';
 }
 
 async function main() {

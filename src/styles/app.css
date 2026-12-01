@@ -265,6 +265,19 @@ main.gacha {
   color: var(--text);
 }
 
+/* 마우스 환경은 가로로 밀기 어려우니 줄바꿈해서 전부 보여 준다 */
+@media (hover: hover) and (pointer: fine) {
+  .packs {
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 2px 0;
+    overflow: visible;
+  }
+  .pack {
+    flex: 1 1 calc(25% - 6px);
+  }
+}
+
 .machine {
   flex: 1;
   min-height: 0;

@@ -275,7 +275,7 @@ export function runCapsule({ overlay, body, fxLayer, fx, m3d, stage, results, ca
     await wait(quick ? Jc.stop : Jc.stop + 160);
     focus(false);
     const holo = wrap.querySelector('.holo-card');
-    if (holo) bindHolo(holo);
+    if (holo) bindHolo(holo, { follow: true });
   }
 
   function showSummary() {

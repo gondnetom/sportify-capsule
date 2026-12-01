@@ -4,6 +4,7 @@ import { RANK_COLOR } from './fx.js';
 const OUT_W = 1080;
 const OUT_H = 1350;
 const FONT = '"Pretendard JP", sans-serif';
+const SITE_HOST = 'ytcapsule.fun';
 
 // 키링 원본(평면) 크기. 카드 비율은 app.css 의 --card-ratio 와 같다.
 const CW = 640;
@@ -440,11 +441,16 @@ async function renderKeyring(ch) {
   g.font = `800 38px ${FONT}`;
   const tw = g.measureText(brand).width;
   const ls = 58;
-  const by = OUT_H - 80;
+  const by = OUT_H - 104;
   const bx = OUT_W / 2 + (logo ? (ls + 14) / 2 : 0);
   if (logo) g.drawImage(logo, bx - tw / 2 - ls - 14, by - ls / 2 - 13, ls, ls);
   g.fillStyle = '#fff';
   g.fillText(brand, bx, by);
+  g.font = `600 28px ${FONT}`;
+  g.fillStyle = '#9a9a9a';
+  g.letterSpacing = '1px';
+  g.fillText(SITE_HOST, OUT_W / 2, OUT_H - 52);
+  g.letterSpacing = '0px';
 
   return new Promise((resolve) => out.toBlob(resolve, 'image/jpeg', 0.92));
 }
@@ -477,8 +483,8 @@ function download(blob, name) {
  * 반환: 'shared' | 'saved' | 'copied' | 'retry' | 'cancel' | 'fail'
  */
 export async function shareKeyring(ch) {
-  const url = location.origin + location.pathname;
-  const text = `[${ch.rank}] ${ch.name} 키링 뽑았다! 최애를 뽑을때까지 가자!`;
+  const url = `https://${SITE_HOST}/`;
+  const text = `[${ch.rank}] ${ch.name} 키링 뽑았다! 최애를 뽑을때까지 가챠!`;
   const name = `keyring-${ch.rank}.jpg`;
   try {
     const blob = await prepareShare(ch);

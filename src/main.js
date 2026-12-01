@@ -311,7 +311,7 @@ function showDetail(card) {
   $('ov-body').innerHTML = `
     <div class="op-scene"><div class="holo-stage">${cardMarkup(card, { foil: FOIL[card.rank] })}</div></div>
     <div class="op-actions"></div>`;
-  bindHolo($('ov-body').querySelector('.holo-card'));
+  bindHolo($('ov-body').querySelector('.holo-card'), { follow: true });
   renderActions([{ card, isNew: false, gain: 0 }], 'detail');
 }
 
@@ -381,7 +381,7 @@ function focusResult(scene, r) {
   f.className = 'op-focus';
   f.innerHTML = `<div class="holo-stage">${cardMarkup(r.card, { isNew: r.isNew, foil: FOIL[r.card.rank] })}</div>`;
   scene.appendChild(f);
-  bindHolo(f.querySelector('.holo-card'));
+  bindHolo(f.querySelector('.holo-card'), { follow: true });
   mountCardLinks(f, r.card);
   f.onclick = (e) => {
     if (e.target.closest('.holo-card, .card-links')) return;
