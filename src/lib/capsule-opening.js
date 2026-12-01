@@ -143,8 +143,9 @@ export function runCapsule({ overlay, body, fxLayer, fx, m3d, stage, results, ca
     return d;
   }
 
+  // 화면 어디를 눌러도 탭으로 친다. 건너뛰기·닫기 같은 버튼만 뺀다
   const onClick = (e) => {
-    if (e.target.closest('.op-actions')) return;
+    if (e.target.closest('button, a')) return;
     if (tapHook) tapHook();
     else if (!hurry && live()) {
       hurry = true;
@@ -157,7 +158,7 @@ export function runCapsule({ overlay, body, fxLayer, fx, m3d, stage, results, ca
     e.preventDefault();
     onClick(e);
   };
-  body.addEventListener('click', onClick);
+  overlay.addEventListener('click', onClick);
   document.addEventListener('keydown', onKey);
 
   const crank = (turns = 1, rate = 1) => (n) => sound('crank', { rate: rate * (n % 4 === 3 ? 0.85 : 1), gain: 0.9 });
@@ -387,7 +388,7 @@ export function runCapsule({ overlay, body, fxLayer, fx, m3d, stage, results, ca
   }
 
   function cleanup() {
-    body.removeEventListener('click', onClick);
+    overlay.removeEventListener('click', onClick);
     document.removeEventListener('keydown', onKey);
     tapHook = null;
     clearAuras();

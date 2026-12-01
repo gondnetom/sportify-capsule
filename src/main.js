@@ -18,7 +18,8 @@ import { runOpening } from './lib/opening.js';
 import { runCapsule } from './lib/capsule-opening.js';
 import { Machine3D, webglOK } from './lib/machine3d.js';
 import * as sfx from './lib/sfx.js';
-import { shareKeyring } from './lib/share.js';
+import { prepareShare, shareKeyring } from './lib/share.js';
+if (import.meta.env.DEV) window.__share = { prepareShare, pick: (rank) => CH.find((c) => c.rank === rank) };
 
 const $ = (id) => document.getElementById(id);
 const m3d = webglOK() ? new Machine3D() : null;
@@ -352,11 +353,15 @@ function mountCardLinks(host, card) {
     btn.disabled = true;
     const res = await shareKeyring(card);
     btn.disabled = false;
-    if (res === 'copied' || res === 'fail') {
-      btn.innerHTML = btnHtml(ICON.share, res === 'copied' ? '링크 복사됨' : '공유 실패');
-      setTimeout(() => btn.isConnected && (btn.innerHTML = btnHtml(ICON.share, '공유하기')), 1600);
+    const msg = { saved: '이미지 저장 · 링크 복사됨', copied: '링크 복사됨', retry: '한 번 더 눌러 주세요', fail: '공유 실패' }[res];
+    if (msg) {
+      btn.innerHTML = btnHtml(ICON.share, msg);
+      setTimeout(() => btn.isConnected && (btn.innerHTML = btnHtml(ICON.share, '공유하기')), 1800);
     }
   };
+  // 연출이 끝난 뒤 한가할 때 공유 이미지를 만들어 둔다
+  const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 300));
+  setTimeout(() => links.isConnected && idle(() => links.isConnected && prepareShare(card)), 900);
   placeCardLinks = () => {
     const target = host.querySelector('.op-cards, .holo-stage');
     if (!target || !links.isConnected) return;

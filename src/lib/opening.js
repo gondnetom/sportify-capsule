@@ -157,7 +157,7 @@ export function runOpening({ overlay, body, fxLayer, fx, pack, results, cardHtml
     }
   };
   const onClick = (e) => {
-    if (e.target.closest('.op-actions')) return;
+    if (e.target.closest('button, a')) return;
     tap(!!e.target.closest('.pk'));
   };
   const onKey = (e) => {
@@ -166,7 +166,7 @@ export function runOpening({ overlay, body, fxLayer, fx, pack, results, cardHtml
     e.preventDefault();
     tap(false);
   };
-  body.addEventListener('click', onClick);
+  overlay.addEventListener('click', onClick);
   document.addEventListener('keydown', onKey);
 
   function cut() {
@@ -330,7 +330,7 @@ export function runOpening({ overlay, body, fxLayer, fx, pack, results, cardHtml
   }
 
   function cleanup() {
-    body.removeEventListener('click', onClick);
+    overlay.removeEventListener('click', onClick);
     document.removeEventListener('keydown', onKey);
     tapHook = null;
     sweepNow = null;
