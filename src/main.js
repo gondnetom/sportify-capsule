@@ -86,8 +86,8 @@ function paintChrome() {
   $('hud-z').textContent = uniqueOwned().toLocaleString('ko-KR');
   $('pull-ren').disabled = !S.ten && S.pt < 150;
   $('pull-ren').innerHTML = S.ten ? '10연 뽑기' : '10연<small>150₩ 해금</small>';
-  $('pull-sr').disabled = S.pt < 180;
   $('pull-ssr').disabled = S.pt < 900;
+  $('pull-ur').disabled = S.pt < 3000;
   const mode = FX_MODES.find((m) => m.key === S.fx);
   $('fx-tog').innerHTML = `연출: <b>${mode.label}</b> ▸`;
   $('snd-tog').innerHTML = `소리: <b>${S.snd ? '켜짐' : '꺼짐'}</b>`;
@@ -114,6 +114,7 @@ function paintOdds() {
   $('odds').textContent = CH.length ? `배출률  ${RANK_KEYS.map((k) => `${k} ${RATES[k]}%`).join(' ／ ')}` : '';
   if (homePackKey !== pack.key) {
     homePackKey = pack.key;
+    $('pack').style.setProperty('--amb', pack.color);
     if (m3d) {
       m3d.ready.then(() => m3d.setPack(currentPack()));
     } else {
@@ -684,9 +685,9 @@ $('packs').addEventListener('click', (e) => {
 $('pull1').onclick = () => pullOne();
 $('pack').onclick = () => pullOne();
 $('pull-ren').onclick = () => pullTen();
-$('pull-sr').onclick = () => pullGuaranteed('SR', 180);
 $('pull-ssr').onclick = () => pullGuaranteed('SSR', 900);
-$('ov-close').onclick = () => closeOverlay();
+$('pull-ur').onclick = () => pullGuaranteed('UR', 3000);
+$('ov-close').onclick = () => !opening && closeOverlay();
 $('op-skip').onclick = () => opening?.skip();
 $('fx-tog').onclick = () => {
   const i = FX_MODES.findIndex((m) => m.key === S.fx);

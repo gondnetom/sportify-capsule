@@ -47,6 +47,11 @@
   opacity: 0;
 }
 
+/* 연출 중에 닫으면 진행 중인 연출과 꼬인다 */
+.overlay.opening .close {
+  visibility: hidden;
+}
+
 .op-skip {
   height: 36px;
   padding: 0 14px;
@@ -320,6 +325,88 @@
 .op-stage.dim {
   opacity: 0.2;
   filter: blur(2px);
+}
+
+/* 열기 전 SR 이상 캡슐 주변 빛 (transform·opacity 애니메이션만 써서 다시 그리지 않음) */
+.cap-aura {
+  position: absolute;
+  width: calc(var(--r) * 2);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  animation: aura-in 0.4s ease-out both;
+}
+
+.cap-aura::before,
+.cap-aura::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+}
+
+.cap-aura::before {
+  inset: -45%;
+  background: radial-gradient(closest-side, #0000 52%, var(--c) 70%, #0000);
+  animation: aura-pulse 1.2s ease-in-out infinite;
+}
+
+.cap-aura::after {
+  display: none;
+  inset: -110%;
+  background: repeating-conic-gradient(var(--c) 0 4deg, #0000 4deg 22deg);
+  -webkit-mask: radial-gradient(closest-side, #0000 30%, #000 42%, #0000);
+  mask: radial-gradient(closest-side, #0000 30%, #000 42%, #0000);
+  opacity: 0.45;
+  animation: aura-spin 9s linear infinite;
+}
+
+.cap-aura.a-SSR::after,
+.cap-aura.a-UR::after,
+.cap-aura.a-LR::after {
+  display: block;
+}
+
+.cap-aura.a-UR::before,
+.cap-aura.a-LR::before {
+  animation-duration: 0.8s;
+}
+
+.cap-aura.a-UR::after,
+.cap-aura.a-LR::after {
+  opacity: 0.7;
+  animation-duration: 5s;
+}
+
+.cap-aura.a-LR::before {
+  background: radial-gradient(closest-side, #0000 52%, #fff 64%, #0000),
+    conic-gradient(#ff7ab8, #ffe27a, #8ff0c2, #8fc6ff, #c9a2ff, #ff7ab8);
+  -webkit-mask: radial-gradient(closest-side, #0000 50%, #000 70%, #0000);
+  mask: radial-gradient(closest-side, #0000 50%, #000 70%, #0000);
+}
+
+.cap-aura.a-LR::after {
+  background: repeating-conic-gradient(#ff7ab8 0 4deg, #0000 4deg 12deg, #8fc6ff 12deg 16deg, #0000 16deg 24deg, #ffe27a 24deg 28deg, #0000 28deg 36deg);
+}
+
+@keyframes aura-in {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+@keyframes aura-pulse {
+  50% {
+    opacity: 0.55;
+    scale: 1.08;
+  }
+}
+
+@keyframes aura-spin {
+  to {
+    rotate: 1turn;
+  }
 }
 
 .g3d {
