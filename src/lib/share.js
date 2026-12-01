@@ -484,8 +484,10 @@ function download(blob, name) {
  */
 export async function shareKeyring(ch) {
   const url = `https://${SITE_HOST}/`;
-  const text = `[${ch.rank}] ${ch.name} 키링 뽑았다! 최애를 뽑을때까지 가챠!`;
+  const text = `[${ch.rank}] ${ch.name} 키링 뽑았다!`;
   const name = `keyring-${ch.rank}.jpg`;
+  // 인스타 스토리는 공유 시트로 받은 글·링크를 버린다. 링크 스티커에 붙여 넣도록 탭한 순간(첫 await 전)에 복사해 둔다
+  const linkCopied = navigator.share && navigator.clipboard ? navigator.clipboard.writeText(url).then(() => true, () => false) : null;
   try {
     const blob = await prepareShare(ch);
     const file = blob && new File([blob], name, { type: 'image/jpeg' });
@@ -495,6 +497,7 @@ export async function shareKeyring(ch) {
       } else {
         await navigator.share({ title: 'Youtuber 캡슐 가챠', text, url });
       }
+      await linkCopied;
       return 'shared';
     }
     if (blob) download(blob, name);
