@@ -19,6 +19,7 @@ import { runCapsule } from './lib/capsule-opening.js';
 import { Machine3D, webglOK } from './lib/machine3d.js';
 import * as sfx from './lib/sfx.js';
 import { prepareShare, shareKeyring } from './lib/share.js';
+import { SETS } from './lib/sets.js';
 if (import.meta.env.DEV) window.__share = { prepareShare, pick: (rank) => CH.find((c) => c.rank === rank) };
 
 const $ = (id) => document.getElementById(id);
@@ -73,12 +74,14 @@ const uniqueOwned = () => ownedCount(CH);
 const overlayOpen = () => !$('overlay').hidden;
 
 function save() {
+  grantNewAch();
   writeSave(S);
   paintChrome();
   if (view === 'gacha') {
     paintPacks();
     paintOdds();
   }
+  if (view === 'ach') paintAch();
 }
 
 function paintChrome() {
@@ -86,9 +89,9 @@ function paintChrome() {
   $('hud-pt').textContent = S.pt.toLocaleString('ko-KR');
   $('hud-z').textContent = uniqueOwned().toLocaleString('ko-KR');
   $('pull-ren').disabled = !S.ten && S.pt < 150;
-  $('pull-ren').innerHTML = S.ten ? '10연 뽑기' : '10연<small>150₩ 해금</small>';
-  $('pull-ssr').disabled = S.pt < 900;
+  $('pull-ren').innerHTML = S.ten ? '10연 뽑기' : '10연<small>150p 해금</small>';
   $('pull-ur').disabled = S.pt < 3000;
+  $('pull-lr').disabled = S.pt < 7000;
   const mode = FX_MODES.find((m) => m.key === S.fx);
   $('fx-tog').innerHTML = `연출: <b>${mode.label}</b> ▸`;
   $('snd-tog').innerHTML = `소리: <b>${S.snd ? '켜짐' : '꺼짐'}</b>`;
@@ -100,7 +103,7 @@ function paintPacks() {
     const has = S.packs.includes(p.key);
     const pool = POOLS[p.key];
     const left = pool.length - ownedCount(pool);
-    const sub = !has ? `🔒${p.cost}₩` : left ? `남은 ${left.toLocaleString('ko-KR')}명` : '✓ 완료';
+    const sub = !has ? `🔒${p.cost}p` : left ? `남은 ${left.toLocaleString('ko-KR')}명` : '✓ 완료';
     return `<button type="button" class="pack ${S.pack === p.key ? 'on' : ''} ${has ? '' : 'locked'}" data-pack="${p.key}"><span>${p.name}</span><small>${sub}</small></button>`;
   }).join('');
   const box = $('packs');
@@ -171,7 +174,7 @@ function unlockPack(key) {
   const pack = PACKS.find((p) => p.key === key);
   if (!pack || S.packs.includes(key)) return;
   if (S.pt < pack.cost) {
-    alert(`포인트가 ${pack.cost - S.pt}₩ 부족합니다.`);
+    alert(`포인트가 ${pack.cost - S.pt}p 부족합니다.`);
     return;
   }
   S.pt -= pack.cost;
@@ -222,10 +225,10 @@ function pullTen() {
   }
   if (!S.ten) {
     if (S.pt < 150) {
-      alert('10연 해금에 150₩이 필요합니다.');
+      alert('10연 해금에 150p가 필요합니다.');
       return;
     }
-    if (!confirm('150₩으로 10연을 해금할까요?')) return;
+    if (!confirm('150p로 10연을 해금할까요?')) return;
     S.pt -= 150;
     S.ten = true;
     sfx.playUnlock();
@@ -242,7 +245,7 @@ function pullTen() {
 function pullGuaranteed(minKey, cost) {
   if (!canPull()) return;
   if (S.pt < cost) {
-    alert(`${minKey} 확정 뽑기에 ${cost}₩이 필요해요. (${cost - S.pt}₩ 부족)`);
+    alert(`${minKey} 확정 뽑기에 ${cost}p가 필요해요. (${cost - S.pt}p 부족)`);
     return;
   }
   const idx = RANK_KEYS.indexOf(minKey);
@@ -253,7 +256,7 @@ function pullGuaranteed(minKey, cost) {
   if (!r) {
     S.pt += cost;
     save();
-    alert(`이 머신에는 아직 안 모은 ${minKey} 이상 유튜버가 없어요.`);
+    alert(`이 머신에는 아직 안 모은 ${idx === 0 ? minKey : `${minKey} 이상`} 유튜버가 없어요.`);
     return;
   }
   save();
@@ -398,7 +401,7 @@ function renderActions(results, kind) {
   if (kind === 'ten') {
     const newN = results.filter((r) => r.isNew).length;
     box.innerHTML = `
-      <p class="op-note">10연 결과 · NEW ${newN}개 · +${gain}₩</p>
+      <p class="op-note">10연 결과 · NEW ${newN}개 · +${gain}p</p>
       <div class="actions"><button type="button" class="primary wide" data-act="again-ten">${btnHtml(ICON.again, '10연 한번 더')}</button></div>`;
     const grid = scene.querySelector('.op-grid');
     if (grid) {
@@ -409,7 +412,7 @@ function renderActions(results, kind) {
     }
   } else {
     const { card, isNew } = results[0];
-    const note = kind === 'detail' ? `보유 ×${S.owned[card.id] || 0}` : `${isNew ? 'NEW · ' : ''}+${gain}₩`;
+    const note = kind === 'detail' ? `보유 ×${S.owned[card.id] || 0}` : `${isNew ? 'NEW · ' : ''}+${gain}p`;
     const tail =
       kind === 'detail'
         ? `<button type="button" class="wide" data-act="close">${btnHtml(ICON.close, '닫기')}</button>`
@@ -593,34 +596,83 @@ function paintZukan(keep = false) {
 const RANK_UI = { N: '#7d838c', R: '#1a73e8', SR: '#8e44ec', SSR: '#d99a00', UR: '#e8002d', LR: '#c2185b' };
 const RANK_TITLE = { N: '노멀', R: '레어', SR: '슈퍼 레어', SSR: '스페셜', UR: '울트라', LR: '레전드' };
 
-/** 목표 수(goal)와 현재 수(have)로 진행도를 갖는 업적 */
-const goalAch = (title, desc, have, goal) => ({ title, desc, have: Math.min(have, goal), goal, done: goal > 0 && have >= goal });
+/** 목표 수(goal)와 현재 수(have)로 진행도를 갖는 업적. reward 는 처음 달성할 때 한 번 주는 포인트 */
+const goalAch = (id, title, desc, have, goal, reward) => ({
+  id,
+  title,
+  desc,
+  have: Math.min(have, goal),
+  goal,
+  done: goal > 0 && have >= goal,
+  reward,
+});
+
+/** 모아야 하는 인원수에 따른 보상. 인원이 늘수록 가파르게 오른다 */
+function countReward(goal) {
+  if (goal <= 1) return 40;
+  if (goal <= 10) return 60;
+  if (goal <= 25) return 80;
+  if (goal <= 100) return 150;
+  if (goal <= 300) return 300;
+  if (goal <= 1000) return 700;
+  if (goal <= 2500) return 1400;
+  if (goal <= 5000) return 2800;
+  if (goal <= 8000) return 5000;
+  return 8000;
+}
+
+/** 같은 인원이어도 높은 랭크일수록 보상이 크다 */
+function rankReward(rank, goal, total) {
+  const tier = { N: 1, R: 2, SR: 3, SSR: 5, UR: 8, LR: 12 }[rank] || 1;
+  const ratio = total ? goal / total : 1;
+  const base = goal <= 1 ? 40 : ratio <= 0.26 ? 100 : ratio <= 0.51 ? 220 : 500;
+  return base * tier;
+}
+
+/** 지명해서 모으는 세트. 높은 랭크 멤버가 많을수록 보상이 크다 */
+function setReward(members) {
+  const pay = { N: 140, R: 280, SR: 490, SSR: 840, UR: 1400, LR: 2240 };
+  return 700 + members.reduce((sum, c) => sum + (pay[c.rank] || 140), 0);
+}
 
 function achGroups() {
   const all = uniqueOwned();
   const packs = PACKS.filter((p) => p.cost);
+  const dex = [
+    [20, '수집가', '도감 20명'],
+    [100, '컬렉터', '도감 100명'],
+    [1000, '유튜브 백과사전', '도감 1,000명'],
+    [2500, '대형 수집가', '도감 2,500명'],
+    [5000, '아카이버', '도감 5,000명'],
+    [8000, '인간 데이터베이스', '도감 8,000명'],
+  ];
   const base = [
-    goalAch('첫 발걸음', '10회 뽑기', S.pulls, 10),
-    goalAch('가챠 중독', '50회 뽑기', S.pulls, 50),
-    goalAch('가챠 폐인', '300회 뽑기', S.pulls, 300),
-    goalAch('수집가', '도감 20명', all, 20),
-    goalAch('컬렉터', '도감 100명', all, 100),
-    goalAch('유튜브 백과사전', '도감 1,000명', all, 1000),
-    goalAch('장르 마스터', '장르 머신 전부 해금', packs.filter((p) => S.packs.includes(p.key)).length, packs.length),
-    goalAch('연차 해금', '10연 해금', S.ten ? 1 : 0, 1),
+    goalAch('pull-10', '첫 발걸음', '10회 뽑기', S.pulls, 10, 40),
+    goalAch('pull-50', '가챠 중독', '50회 뽑기', S.pulls, 50, 100),
+    goalAch('pull-300', '가챠 폐인', '300회 뽑기', S.pulls, 300, 300),
+    goalAch('pull-1000', '가챠 헌터', '1,000회 뽑기', S.pulls, 1000, 800),
+    goalAch('pull-3000', '가챠 전설', '3,000회 뽑기', S.pulls, 3000, 2000),
+    goalAch('pull-10000', '가챠 신화', '10,000회 뽑기', S.pulls, 10000, 5000),
+    ...dex
+      .filter(([n]) => n < CH.length)
+      .map(([n, title, desc]) => goalAch(`dex-${n}`, title, desc, all, n, countReward(n))),
+    goalAch('dex-all', '완전 정복', '명단에 있는 유튜버를 전부 모으기', all, CH.length, countReward(CH.length)),
+    goalAch('genres', '장르 마스터', '장르 머신 전부 해금', packs.filter((p) => S.packs.includes(p.key)).length, packs.length, 400),
+    goalAch('ten', '연차 해금', '10연 해금', S.ten ? 1 : 0, 1, 50),
   ];
 
   const genre = packs.map((p) => {
-    const pool = POOLS[p.key];
+    const pool = POOLS[p.key] || [];
     const own = ownedCount(pool);
     const top = pool.filter((c) => rankIdx(c.rank) >= rankIdx('SSR'));
+    const intro = Math.min(10, pool.length);
     const items = [
-      goalAch(`${p.name} 입문`, `${p.name} 유튜버 ${Math.min(10, pool.length)}명 모으기`, own, Math.min(10, pool.length)),
-      goalAch(`${p.name} 마니아`, `${p.name} 절반 모으기`, own, Math.ceil(pool.length / 2)),
-      goalAch(`${p.name} 정복`, `${p.name} 전부 모으기`, own, pool.length),
+      goalAch(`genre-${p.key}-in`, `${p.name} 입문`, `${p.name} 유튜버 ${fmt(intro)}명 모으기`, own, intro, countReward(intro)),
+      goalAch(`genre-${p.key}-half`, `${p.name} 마니아`, `${p.name} 절반 모으기`, own, Math.ceil(pool.length / 2), countReward(Math.ceil(pool.length / 2))),
+      goalAch(`genre-${p.key}-all`, `${p.name} 정복`, `${p.name} 전부 모으기`, own, pool.length, countReward(pool.length)),
     ];
-    if (top.length) items.splice(1, 0, goalAch(`${p.name} 에이스`, `${p.name}에서 SSR 이상 1개`, ownedCount(top), 1));
-    return { title: p.name, color: p.color, own, total: pool.length, items };
+    if (top.length) items.splice(1, 0, goalAch(`genre-${p.key}-ace`, `${p.name} 에이스`, `${p.name}에서 SSR 이상 1개`, ownedCount(top), 1, 150));
+    return { title: p.name, color: p.color, own, total: pool.length, items: items.filter((a) => a.goal > 0) };
   });
 
   const rank = ranksHighFirst().map((k) => {
@@ -636,11 +688,63 @@ function achGroups() {
     const seen = new Set();
     const items = steps
       .filter(([, , g]) => g > 0 && !seen.has(g) && seen.add(g))
-      .map(([t, d, g]) => goalAch(t, d, own, g));
+      .map(([t, d, g]) => goalAch(`rank-${k}-${g}`, t, d, own, g, rankReward(k, g, pool.length)));
     return { title: k, color: RANK_UI[k] || '#555', foil: (FOIL[k] || FOIL.N).foil, own, total: pool.length, items };
   });
 
-  return { base, genre, rank };
+  const byHandle = Object.fromEntries(CH.filter((c) => c.handle).map((c) => [c.handle, c]));
+  const sets = packs
+    .map((p) => {
+      const built = SETS.filter((s) => s.genre === p.key)
+        .map((s) => ({
+          ...s,
+          found: s.members.flatMap((m) => {
+            const ch = byHandle[m.handle];
+            return ch ? [{ ch, label: m.label }] : [];
+          }),
+        }))
+        .filter((s) => s.found.length >= 2);
+      if (!built.length) return null;
+      const uniq = [...new Map(built.flatMap((s) => s.found.map((m) => [m.ch.id, m.ch]))).values()];
+      return {
+        title: p.name,
+        color: p.color,
+        own: uniq.filter((c) => S.owned[c.id]).length,
+        total: uniq.length,
+        items: built.map((s) =>
+          goalAch(
+            `set-${s.id}`,
+            s.title,
+            s.found.map((m) => m.label).join(' · '),
+            s.found.filter((m) => S.owned[m.ch.id]).length,
+            s.found.length,
+            setReward(s.found.map((m) => m.ch)),
+          ),
+        ),
+      };
+    })
+    .filter(Boolean);
+
+  return { base, genre, rank, sets };
+}
+
+function flattenAch(g) {
+  return [...g.base, ...g.genre.flatMap((x) => x.items), ...g.rank.flatMap((x) => x.items), ...g.sets.flatMap((x) => x.items)];
+}
+
+/** 아직 보상을 안 준 달성 업적에 포인트를 넣는다. 같은 업적은 한 번만 */
+function grantNewAch() {
+  if (!CH.length) return 0;
+  if (!S.claimed) S.claimed = {};
+  const g = achGroups();
+  let gain = 0;
+  for (const a of flattenAch(g)) {
+    if (!a.done || S.claimed[a.id]) continue;
+    S.claimed[a.id] = 1;
+    gain += a.reward;
+  }
+  if (gain) S.pt += gain;
+  return gain;
 }
 
 function achRow(a) {
@@ -648,7 +752,7 @@ function achRow(a) {
   return `
     <article class="ach${a.done ? ' is-done' : ''}">
       <div><b>${escapeText(a.title)}</b><small>${escapeText(a.desc)}</small>${bar}</div>
-      <span class="${a.done ? 'done' : ''}">${a.done ? '달성' : '미달성'}</span>
+      <span class="ach-side"><b class="ach-pay">+${fmt(a.reward)}p</b><span class="${a.done ? 'done' : ''}">${a.done ? '달성' : '미달성'}</span></span>
     </article>`;
 }
 
@@ -656,12 +760,13 @@ let achTab = 'base';
 
 function paintAch() {
   const g = achGroups();
-  const list = [...g.base, ...g.genre.flatMap((x) => x.items), ...g.rank.flatMap((x) => x.items)];
+  const list = flattenAch(g);
   const count = (items) => `${items.filter((a) => a.done).length}/${items.length}`;
   const tabs = [
     ['base', '기본', g.base],
     ['genre', '장르별', g.genre.flatMap((x) => x.items)],
     ['rank', '랭크별', g.rank.flatMap((x) => x.items)],
+    ['sets', '세트', g.sets.flatMap((x) => x.items)],
   ];
   const section = (s) => `
     <section class="ach-sec" style="--cc:${s.color}">
@@ -674,7 +779,7 @@ function paintAch() {
     <div class="z-mode ach-tabs" role="group" aria-label="업적 분류">
       ${tabs.map(([k, label, items]) => `<button type="button" data-atab="${k}" aria-pressed="${achTab === k}">${label} <small>${count(items)}</small></button>`).join('')}
     </div>
-    ${achTab === 'base' ? g.base.map(achRow).join('') : g[achTab].map(section).join('')}`;
+    ${achTab === 'base' ? g.base.map(achRow).join('') : (g[achTab] || []).map(section).join('')}`;
 }
 
 $('packs').addEventListener('click', (e) => {
@@ -692,8 +797,8 @@ $('packs').addEventListener('click', (e) => {
 $('pull1').onclick = () => pullOne();
 $('pack').onclick = () => pullOne();
 $('pull-ren').onclick = () => pullTen();
-$('pull-ssr').onclick = () => pullGuaranteed('SSR', 900);
 $('pull-ur').onclick = () => pullGuaranteed('UR', 3000);
+$('pull-lr').onclick = () => pullGuaranteed('LR', 7000);
 $('ov-close').onclick = () => !opening && closeOverlay();
 $('op-skip').onclick = () => opening?.skip();
 $('fx-tog').onclick = () => {
@@ -791,6 +896,8 @@ fetch(`${import.meta.env.BASE_URL}data/channels.json`)
   })
   .then((data) => {
     useData(data);
+    grantNewAch();
+    writeSave(S);
     setView(view);
     paintChrome();
     paintFinder();

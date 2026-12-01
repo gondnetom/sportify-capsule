@@ -449,7 +449,7 @@ async function renderKeyring(ch) {
   g.font = `600 28px ${FONT}`;
   g.fillStyle = '#9a9a9a';
   g.letterSpacing = '1px';
-  g.fillText(SITE_HOST, OUT_W / 2, OUT_H - 52);
+  g.fillText(SITE_HOST, OUT_W / 2, OUT_H - 70);
   g.letterSpacing = '0px';
 
   return new Promise((resolve) => out.toBlob(resolve, 'image/jpeg', 0.92));

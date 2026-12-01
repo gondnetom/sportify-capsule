@@ -12,6 +12,7 @@ const empty = () => ({
   ten: false,
   fx: 'sr',
   snd: true,
+  claimed: {},
 });
 
 export function loadSave() {
@@ -37,6 +38,7 @@ export function writeSave(state) {
     ten: state.ten,
     fx: state.fx,
     snd: state.snd,
+    claimed: state.claimed || {},
   };
   localStorage.setItem(KEY, JSON.stringify(slim));
 }

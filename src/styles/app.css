@@ -614,6 +614,7 @@ main.gacha {
 }
 
 .ach small {
+  display: block;
   color: var(--sub);
 }
 
@@ -627,9 +628,18 @@ main.gacha {
   min-width: 0;
 }
 
-.ach > span {
+.ach-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
   flex: none;
   font-size: 13px;
+}
+
+.ach-pay {
+  font: 800 13px/1 var(--num);
+  color: var(--red-text);
 }
 
 .ach.is-done {
@@ -669,6 +679,7 @@ main.gacha {
 }
 
 .ach-tabs {
+  flex-wrap: wrap;
   justify-content: center;
 }
 

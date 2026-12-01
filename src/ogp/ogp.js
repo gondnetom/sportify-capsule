@@ -139,7 +139,7 @@ function text(g, logo) {
   g.textAlign = left ? 'left' : 'right';
   g.fillStyle = '#ffffff';
   g.font = `900 66px ${FONT}`;
-  OGP.catchphrase.forEach((line, i) => g.fillText(line, x0, 322 + i * 82));
+  OGP.catchphrase.forEach((line, i) => g.fillText(line, x0, 292 + i * 82));
 
   // 알약 배지
   g.font = `800 30px ${FONT}`;
@@ -147,18 +147,18 @@ function text(g, logo) {
   const px = left ? x0 : x0 - pw;
   g.fillStyle = '#ff0033';
   g.beginPath();
-  g.roundRect(px, 454, pw, 64, 32);
+  g.roundRect(px, 424, pw, 64, 32);
   g.fill();
   g.fillStyle = '#fff';
   g.textAlign = 'center';
-  g.fillText(OGP.pill, px + pw / 2, 497);
+  g.fillText(OGP.pill, px + pw / 2, 467);
 
   // 도메인
   g.textAlign = left ? 'left' : 'right';
   g.font = `700 28px ${FONT}`;
   g.fillStyle = '#ffffff8c';
   g.letterSpacing = '1px';
-  g.fillText(OGP.domain, left ? x0 + 4 : x0 - 4, 582);
+  g.fillText(OGP.domain, left ? x0 + 4 : x0 - 4, 552);
   g.letterSpacing = '0px';
 }
 
