@@ -21,7 +21,6 @@ export function runCapsule({ overlay, body, fxLayer, fx, m3d, stage, results, ca
   let hurry = false;
   let tapHook = null;
   const pending = new Set();
-  const floats = new Set();
 
   const live = () => !skipping && !aborted;
   const D = (ms) => (hurry ? ms * 0.35 : ms);
@@ -100,6 +99,40 @@ export function runCapsule({ overlay, body, fxLayer, fx, m3d, stage, results, ca
     );
   }
 
+  /** SR 이상 캡슐: 열기 전부터 주변에 빛 고리(SR) + 회전 빛줄기·반짝이(SSR 이상). 해제 함수를 돌려준다 */
+  const auras = new Set();
+  function aura(cap, k) {
+    const lv = rankIdx(k);
+    if (lv < 2 || !live()) return;
+    const { x, y, r } = m3d.screenCircle(cap);
+    const sr = stage.getBoundingClientRect();
+    const el = document.createElement('i');
+    el.className = `cap-aura a-${k}`;
+    el.style.cssText = `left:${x - sr.left}px;top:${y - sr.top}px;--r:${r}px;--c:${sparkColor(k)}`;
+    stage.appendChild(el);
+    const timer =
+      lv >= 3 &&
+      setInterval(() => {
+        const a = Math.random() * Math.PI * 2;
+        fx.sparks(x + Math.cos(a) * r, y + Math.sin(a) * r, {
+          n: lv - 1,
+          color: sparkColor(k),
+          rainbow: k === 'LR',
+          speed: 60 + lv * 15,
+          life: 0.7,
+          size: 1.8,
+          gravity: -160,
+        });
+      }, lv >= 4 ? 260 : 420);
+    const stop = () => {
+      clearInterval(timer);
+      el.remove();
+      auras.delete(stop);
+    };
+    auras.add(stop);
+  }
+  const clearAuras = () => [...auras].forEach((s) => s());
+
   function rankText(k) {
     const d = document.createElement('div');
     d.className = 'op-rk';
@@ -170,8 +203,7 @@ export function runCapsule({ overlay, body, fxLayer, fx, m3d, stage, results, ca
     const k = r.card.rank;
     const lv = rankIdx(k);
     const Jc = JUICE[k];
-    floats.forEach((s) => s());
-    floats.clear();
+    clearAuras();
     if (lv >= 2 && live()) {
       sound('reveal_sr', { gain: 1.6 + lv * 0.3 });
       vibrate([10 + lv * 6]);
@@ -282,7 +314,6 @@ export function runCapsule({ overlay, body, fxLayer, fx, m3d, stage, results, ca
       await Promise.all([m3d.moveTo(cap, front(), D(700), ease.inOut, 3.5), m3d.fade(1, D(700), veilAt())]);
     } else {
       const q = holdAt(k) ? 1 : 0.7;
-      await m3d.fly('front', D(300 * q));
       await turn(420 * q, 1.4 / q);
       await m3d.gate(true, D(150 * q));
       cap = m3d.spawn(k);
@@ -292,8 +323,8 @@ export function runCapsule({ overlay, body, fxLayer, fx, m3d, stage, results, ca
       await Promise.all([m3d.moveTo(cap, front(), D(340 * q), ease.out, 3), m3d.fade(1, D(340 * q), veilAt())]);
     }
     if (!live()) return openOne(cap, r);
+    aura(cap, k);
     if (cinematic || holdAt(k)) {
-      floats.add(m3d.float(cap));
       sayHint('캡슐을 탭해서 열기');
       await waitTap();
       sayHint('');
@@ -302,7 +333,6 @@ export function runCapsule({ overlay, body, fxLayer, fx, m3d, stage, results, ca
   }
 
   async function ten() {
-    await m3d.fly('front', D(420));
     const pos = slots(results.length);
     await m3d.gate(true, D(180));
     const caps = [];
@@ -324,6 +354,7 @@ export function runCapsule({ overlay, body, fxLayer, fx, m3d, stage, results, ca
       await spin;
     }
     await Promise.all([...flights, m3d.fade(0.9, D(260), pos.dist + 0.3)]);
+    caps.forEach((c) => aura(c, c.userData.rank));
     const top = rankIdx(best);
     if (live() && holdAt(best)) {
       hint.classList.add('low');
@@ -338,6 +369,7 @@ export function runCapsule({ overlay, body, fxLayer, fx, m3d, stage, results, ca
       await Promise.all(caps.map((c) => m3d.jiggle(c, D(380 + top * 120), 1)));
     }
     sound('pop', { gain: 1.3 });
+    clearAuras();
     if (live()) {
       flash(overlay, top >= 3);
       shake(body, JUICE[best].shake);
@@ -358,8 +390,7 @@ export function runCapsule({ overlay, body, fxLayer, fx, m3d, stage, results, ca
     body.removeEventListener('click', onClick);
     document.removeEventListener('keydown', onKey);
     tapHook = null;
-    floats.forEach((s) => s());
-    floats.clear();
+    clearAuras();
   }
 
   function finish() {
@@ -380,7 +411,8 @@ export function runCapsule({ overlay, body, fxLayer, fx, m3d, stage, results, ca
     m3d.dim(0);
     m3d.setIdle(false);
     m3d.mount(stage);
-    m3d.setPose(m3d.pose('home'));
+    // 연출용 첫 뽑기만 홈 시점에서 날아가고, 다시 뽑기·10연은 정면 시점에 고정한 채 시작한다
+    m3d.setPose(m3d.pose(cinematic && !multi ? 'home' : 'front'));
     if (skipping) m3d.skipping = true;
     if (multi) await ten();
     else await single();
@@ -396,6 +428,7 @@ export function runCapsule({ overlay, body, fxLayer, fx, m3d, stage, results, ca
       play('pop');
       playReveal(best);
       fx.clear();
+      clearAuras();
       overlay.querySelectorAll('.op-rk').forEach((n) => n.remove());
       focus(false);
       m3d.finishAll();

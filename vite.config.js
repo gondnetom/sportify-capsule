@@ -28,7 +28,8 @@ export default defineConfig(({ command, mode }) => {
 
   return {
     root: '.',
-    base: command === 'build' ? (process.env.BASE_PATH ?? '/youtuberpopup/') : '/',
+    // Cloudflare Workers 는 도메인 루트에서 서빙한다. 하위 경로에 올릴 때만 BASE_PATH 로 덮어쓴다 (예: /youtuberpopup/)
+    base: process.env.BASE_PATH || '/',
     publicDir: 'public',
     envPrefix: 'VITE_',
     plugins: [guardSecrets(secrets)],

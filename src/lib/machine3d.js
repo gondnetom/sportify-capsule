@@ -14,11 +14,10 @@ const GATE_R = 0.207;
 
 const mq = (q) => typeof matchMedia === 'function' && matchMedia(q).matches;
 const MOBILE = mq('(pointer: coarse)') || Math.min(screen.width, screen.height) < 600;
-const REDUCED = mq('(prefers-reduced-motion: reduce)');
+/** 홈 화면 둥실 크기. 동작 줄이기 설정이면 멈추지 않고 작게만 움직인다 */
+const IDLE_AMP = mq('(prefers-reduced-motion: reduce)') ? 0.35 : 1;
 /** 프레임이 계속 밀리면 한 단계씩 해상도를 낮춘다 */
 const DPR_STEPS = [1.5, 1.25, 1];
-/** 입력이 없으면 홈 화면 둥실 연출을 멈추고 렌더도 쉰다 (발열 방지) */
-const IDLE_SLEEP = 15000;
 
 export const ease = {
   lin: (t) => t,
@@ -129,8 +128,14 @@ function drawPoster(g, w, h, pack) {
   g.fillStyle = '#fff';
   g.fillRect(w * 0.12, h * 0.86, w * 0.76, h * 0.085);
   g.fillStyle = '#111';
-  g.font = `900 ${Math.round(w * 0.06)}px "Pretendard JP", sans-serif`;
-  g.fillText('몇 번을 뽑아도 무료', w / 2, h * 0.903);
+  const tag = '최애를 뽑을때까지 가자!';
+  let tagSize = w * 0.06;
+  g.font = `900 ${Math.round(tagSize)}px "Pretendard JP", sans-serif`;
+  while (g.measureText(tag).width > w * 0.7 && tagSize > 10) {
+    tagSize *= 0.94;
+    g.font = `900 ${Math.round(tagSize)}px "Pretendard JP", sans-serif`;
+  }
+  g.fillText(tag, w / 2, h * 0.903);
 }
 
 export class Machine3D {
@@ -168,7 +173,6 @@ export class Machine3D {
     this.camera.add(this.veil);
     this.scene.add(this.camera);
     this.tweens = new Set();
-    this.behaviors = new Set();
     this.live = new Set();
     this.idle = false;
     this.skipping = false;
@@ -183,17 +187,10 @@ export class Machine3D {
     this.posterTex = {};
     this.q = 0;
     this.perf = { prev: 0, n: 0, slow: 0 };
-    this.idleAmp = REDUCED ? 0 : 1;
-    this.lastInput = performance.now();
     this.tick = this.tick.bind(this);
     this.ready = this.load();
     this.ready.then(() => this.warmUp());
     document.addEventListener('visibilitychange', () => this.wake());
-    const poke = () => {
-      this.lastInput = performance.now();
-      if (this.idle) this.wake();
-    };
-    for (const ev of ['pointerdown', 'click', 'keydown', 'wheel', 'scroll']) addEventListener(ev, poke, { passive: true, capture: true });
   }
 
   /** 뽑기 연출 중 셰이더 컴파일로 끊기지 않도록 연출용 재질을 미리 컴파일 */
@@ -628,7 +625,7 @@ export class Machine3D {
     const c = this.makeCapsule(rank, true);
     c.scale.setScalar(0.92);
     c.position.copy(this.gateCenter).add(new THREE.Vector3(0, 0, -0.08));
-    c.rotation.set(0.3, 0, 0.2);
+    c.rotation.set(Math.random() * TAU, Math.random() * TAU, Math.random() * TAU);
     this.root.add(c);
     this.live.add(c);
     return c;
@@ -660,24 +657,6 @@ export class Machine3D {
   rollOut(c, dur) {
     const out = this.gateCenter.clone().add(new THREE.Vector3(0.02, -0.05, 0.42));
     return this.moveTo(c, out, dur, ease.out, 2.4);
-  }
-
-  /** 둥실둥실 떠 있기 + 천천히 회전. stop() 으로 해제 */
-  float(c, amp = 0.03) {
-    const base = c.position.clone();
-    const ph = Math.random() * TAU;
-    const b = (t) => {
-      c.position.y = base.y + Math.sin(t * 2.2 + ph) * amp;
-      c.rotation.y += 0.012;
-      c.rotation.x = Math.sin(t * 1.3 + ph) * 0.25;
-      c.rotation.z = 0.35 + Math.sin(t * 1.7 + ph) * 0.12;
-    };
-    this.behaviors.add(b);
-    this.wake();
-    return () => {
-      this.behaviors.delete(b);
-      this.wake();
-    };
   }
 
   /** 오르락내리락 흔들림 (열기 직전 예고) */
@@ -730,11 +709,19 @@ export class Machine3D {
     return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
   }
 
+  /** 캡슐의 화면 중심과 반지름(px) */
+  screenCircle(c) {
+    const p = new THREE.Vector3();
+    c.getWorldPosition(p);
+    const d = p.distanceTo(this.camera.position);
+    const halfH = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * d;
+    return { ...this.project(c), r: ((CAP_R * c.scale.x) / halfH) * (this.canvas.clientHeight / 2) };
+  }
+
   /** 홈 화면: 비스듬히 둥실둥실, 30fps */
   setIdle(on) {
     this.idle = on;
     if (on) {
-      this.lastInput = performance.now();
       this.setPose(this.pose('home'));
       this.root.position.set(0, 0, 0);
     } else {
@@ -745,7 +732,6 @@ export class Machine3D {
   }
 
   setVisible(on) {
-    if (on && !this.visible) this.lastInput = performance.now();
     this.visible = on;
     this.wake();
   }
@@ -779,12 +765,10 @@ export class Machine3D {
     this.raf = 0;
     if (!this.visible || document.hidden || !this.canvas.parentNode) return;
     this.measure(now);
-    const busy = this.tweens.size || this.behaviors.size;
-    if (this.idle && !busy && now - this.last < 30) {
+    if (this.idle && !this.tweens.size && now - this.last < 30) {
       this.raf = requestAnimationFrame(this.tick);
       return;
     }
-    const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     const t = now / 1000;
     for (const tw of [...this.tweens]) {
@@ -795,21 +779,14 @@ export class Machine3D {
         tw.resolve();
       }
     }
-    for (const b of this.behaviors) b(t);
-    let floating = false;
     if (this.idle) {
-      const goal = REDUCED || now - this.lastInput > IDLE_SLEEP ? 0 : 1;
-      this.idleAmp += (goal - this.idleAmp) * Math.min(1, dt * 2.5);
-      if (Math.abs(goal - this.idleAmp) < 0.003) this.idleAmp = goal;
-      const a = this.idleAmp;
-      this.root.position.y = Math.sin(t * 1.6) * 0.06 * a;
-      this.root.rotation.y = Math.sin(t * 0.7) * 0.12 * a;
-      this.root.rotation.z = Math.sin(t * 1.1) * 0.015 * a;
-      floating = a > 0 || goal > 0;
+      this.root.position.y = Math.sin(t * 1.6) * 0.06 * IDLE_AMP;
+      this.root.rotation.y = Math.sin(t * 0.7) * 0.12 * IDLE_AMP;
+      this.root.rotation.z = Math.sin(t * 1.1) * 0.015 * IDLE_AMP;
     }
     this.renderer.render(this.scene, this.camera);
     // 트윈이 dim/setPose 로 wake() 를 불러 이미 예약됐으면 또 예약하지 않는다 (루프가 갈라져 프레임마다 두 배로 불어남)
     if (this.raf) return;
-    if (floating || this.tweens.size || this.behaviors.size) this.raf = requestAnimationFrame(this.tick);
+    if (this.idle || this.tweens.size) this.raf = requestAnimationFrame(this.tick);
   }
 }

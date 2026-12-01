@@ -6,5 +6,6 @@ dist
 !.env.example
 *.log
 .vite
+.wrangler
 scripts/.crawl
 .venv-earshot

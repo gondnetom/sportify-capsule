@@ -1,0 +1,20 @@
+{
+  // Cloudflare 대시보드에 연결된 Worker 이름과 같아야 GitHub 푸시 자동 배포가 이 Worker 를 갱신한다
+  "name": "youtubercapsulegatcha",
+  "compatibility_date": "2026-11-01",
+  "main": "worker/index.js",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // 클라이언트 라우팅이 없는 단일 페이지라 SPA 폴백을 쓰지 않는다.
+    // 폴백을 켜면 없는 JS/CSS 요청에도 index.html 이 200 으로 나가 MIME 오류로 보이게 된다.
+    "not_found_handling": "none",
+    // 나머지 정적 파일은 Worker 를 거치지 않고 바로 서빙된다 (호출 수 절약)
+    "run_worker_first": ["/", "/index.html", "/youtuberpopup", "/youtuberpopup/*"]
+  },
+  "vars": {
+    // 정식 도메인이 정해지면 "https://example.com" 처럼 넣는다. 다른 주소(workers.dev 등)로 온 요청은 301 로 넘긴다.
+    // 비어 있으면 리다이렉트하지 않는다.
+    "CANONICAL_ORIGIN": ""
+  }
+}
