@@ -11,7 +11,7 @@ const sparkColor = (k) => (k === 'N' ? '#ffffff' : RANK_COLOR[k]);
 
 /**
  * 캡슐 가챠 연출.
- * cinematic: 동전 투입 → 손잡이 클로즈업 → 1바퀴 (위쪽 캡슐 드르륵) → 게이트 클로즈업, 열리며 캡슐 등장 → 앞에서 둥실 → 탭하면 열림
+ * cinematic: 동전 투입 → 손잡이 클로즈업 → 1바퀴 (드르륵 소리) → 게이트 클로즈업, 열리며 캡슐 등장 → 앞에서 둥실 → 탭하면 열림
  * 빠른 연출: 손잡이 한 바퀴 → 게이트에서 쏙 → 바로 눈앞. holdAt(rank) 가 참이면 캡슐에서 멈추고 탭을 기다린다.
  * 10연: 돌리기 10번, 캡슐 10개 슈슉 → 한 번에 열리며 요약.
  */
@@ -129,10 +129,10 @@ export function runCapsule({ overlay, body, fxLayer, fx, m3d, stage, results, ca
 
   const crank = (turns = 1, rate = 1) => (n) => sound('crank', { rate: rate * (n % 4 === 3 ? 0.85 : 1), gain: 0.9 });
 
-  /** 손잡이 돌리기 + 위쪽 캡슐 드르륵 */
+  /** 손잡이 돌리기 + 드르륵 소리 */
   async function turn(dur, rate = 1) {
     sound('rattle', { rate: Math.min(1.6, rate), gain: 0.8 });
-    await Promise.all([m3d.spinHandle(D(dur), 1, crank(1, rate)), m3d.rattle(D(dur), 1)]);
+    await m3d.spinHandle(D(dur), 1, crank(1, rate));
   }
 
   /** 앞쪽에 띄울 캡슐 위치 */
