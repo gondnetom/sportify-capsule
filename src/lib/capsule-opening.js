@@ -177,8 +177,7 @@ export function runCapsule({ overlay, body, fxLayer, fx, m3d, stage, results, ca
   /** 10연: 카메라 앞 격자 위치. 캡슐을 작게 만들어 카메라 가까이 둬서 머신보다 확실히 앞에 뜬다 */
   const TEN_SCALE = 0.36;
   function slots(n) {
-    const portrait = m3d.camera.aspect < 0.9;
-    const cols = portrait ? 2 : 5;
+    const cols = 5;
     const rows = Math.ceil(n / cols);
     const cam = m3d.camera;
     const hH = Math.tan((cam.fov * Math.PI) / 360);
@@ -186,7 +185,8 @@ export function runCapsule({ overlay, body, fxLayer, fx, m3d, stage, results, ca
     const cell = (d) => Math.min((2 * hW * d) / cols, (1.5 * hH * d) / rows);
     const d = (0.38 * TEN_SCALE) / (0.55 * cell(1));
     const cw = (2 * hW * d) / cols;
-    const ch = (1.5 * hH * d) / rows;
+    // 결과 카드 격자와 같은 줄 간격 (카드 칸은 너비의 약 1.4배 높이)
+    const ch = Math.min((1.5 * hH * d) / rows, cw * 1.4);
     const out = [];
     for (let i = 0; i < n; i++) {
       const c = i % cols;
