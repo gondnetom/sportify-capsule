@@ -6,11 +6,13 @@
  */
 import { createServer } from 'vite';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const OUT = path.resolve('public/ogp.jpg');
+const INDEX = path.resolve('index.html');
 const PORT = 5288;
 
 const BROWSERS = [
@@ -81,4 +83,8 @@ if (r.error) {
   process.exit(1);
 }
 writeFileSync(OUT, r.jpg);
-console.log(`[ogp] ${path.relative(process.cwd(), OUT)} ${(r.jpg.length / 1024).toFixed(0)}KB`);
+// 카카오톡·페이스북 등은 이미지를 주소로 캐시한다. 내용이 바뀌면 주소(?v=)도 바꿔야 새 이미지를 가져간다
+const ver = createHash('sha1').update(r.jpg).digest('hex').slice(0, 8);
+const html = readFileSync(INDEX, 'utf8');
+writeFileSync(INDEX, html.replace(/\/ogp\.jpg(\?v=\w+)?"/g, `/ogp.jpg?v=${ver}"`));
+console.log(`[ogp] ${path.relative(process.cwd(), OUT)} ${(r.jpg.length / 1024).toFixed(0)}KB · v=${ver}`);
