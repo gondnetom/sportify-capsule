@@ -33,8 +33,10 @@ const args = Object.fromEntries(
 const BUDGET = Number(args.budget || 9000);
 const TOP_N = Number(args.top || 10000);
 const MIN_SUBS = 10000;
-/** 버츄얼은 작은 채널도 넣는다 (상위 N 명 제한에도 포함되지 않음) */
-const VT_MIN_SUBS = 1000;
+/** 버튜버는 작은 채널도 넣는다 (상위 N 명 제한에도 포함되지 않음) */
+const VT_MIN_SUBS = Number(args['vt-min'] || 500);
+/** --vt: 버튜버 검색·확장에만 쿼터를 쓴다 */
+const VT_ONLY = !!args.vt;
 const PARALLEL = 6;
 
 /** 순위 구간(상위 비율) → 레어도. rate 는 뽑기 확률(%) */
@@ -121,7 +123,8 @@ const VT_IDS = new Set(Object.keys(JSON.parse(fs.readFileSync(path.join(__dirnam
 const VTUBER = new RegExp(
   [
     '버튜버', '버츄얼', '버추얼', '브이튜버', '가상\\s?(유튜버|아이돌|스트리머)', 'v\\s?-?tuber', 'v\\s?streamer',
-    'virtual\\s?(youtuber|streamer|idol|artist|singer)', 'live2d', '라이브2d',
+    'virtual\\s?(youtuber|streamer|idol|artist|singer)', 'live2d', '라이브2d', '개인세', '기업세',
+    '(^|[\\s/|·(\\[])(마마|파파|mama|papa|리깅|rigging)\\s*[:：]',
     '스텔라이브', 'stellive', '이세계\\s?아이돌', 'isegye', '이세돌', '왁타버스', 'waktaverse',
     '홀로라이브', 'hololive', '니지산지', 'nijisanji', 'plave', '플레이브', 'vrecord', '브이레코드', 'vlyz',
   ].join('|'),
@@ -193,11 +196,16 @@ async function fetchPending(force = false) {
   }
 }
 
-async function expand(id) {
+async function expand(id, pages = 1) {
   const found = [];
   try {
-    const r = await yt('subscriptions', { part: 'snippet', channelId: id, maxResults: '50' });
-    for (const it of r.items || []) found.push(it.snippet?.resourceId?.channelId);
+    let pageToken = '';
+    for (let p = 0; p < pages; p++) {
+      const r = await yt('subscriptions', { part: 'snippet', channelId: id, maxResults: '50', ...(pageToken && { pageToken }) });
+      for (const it of r.items || []) found.push(it.snippet?.resourceId?.channelId);
+      pageToken = r.nextPageToken;
+      if (!pageToken) break;
+    }
   } catch (e) {
     if (e instanceof QuotaError) throw e;
   }
@@ -224,13 +232,18 @@ async function crawl() {
     for (const id of stale) delete S.ch[id];
     queue(stale);
   }
-  for (const q of args['no-search'] ? [] : [...VT_SEARCH_SEEDS, ...SEARCH_SEEDS]) {
-    if (S.searched[q]) continue;
+  // 버튜버는 관련도순 + 최신순(갓 데뷔한 작은 채널)으로 찾는다
+  const searches = [
+    ...VT_SEARCH_SEEDS.flatMap((q) => ['relevance', 'date'].map((order) => ({ q, order, key: `vt:${q}:${order}` }))),
+    ...(VT_ONLY ? [] : SEARCH_SEEDS.map((q) => ({ q, order: 'viewCount', key: q }))),
+  ];
+  for (const { q, order, key } of args['no-search'] ? [] : searches) {
+    if (S.searched[key]) continue;
     let r;
     try {
       r = await yt(
         'search',
-        { part: 'snippet', type: 'channel', q, regionCode: 'KR', relevanceLanguage: 'ko', order: 'viewCount', maxResults: '50' },
+        { part: 'snippet', type: 'channel', q, regionCode: 'KR', relevanceLanguage: 'ko', order, maxResults: '50' },
         100,
       );
     } catch (e) {
@@ -239,7 +252,7 @@ async function crawl() {
       break;
     }
     queue((r.items || []).map((it) => it.snippet?.channelId));
-    S.searched[q] = 1;
+    S.searched[key] = 1;
     save();
   }
   await fetchPending(true);
@@ -249,16 +262,15 @@ async function crawl() {
     // 버츄얼의 구독 목록에는 다른 버츄얼이 많아서 먼저 확장한다
     const vt = ([id, c]) => (isVtuber(id, c) ? 1 : 0);
     const frontier = Object.entries(S.ch)
-      .filter(([id, c]) => c.kr && !S.expanded[id])
+      .filter(([id, c]) => c.kr && !S.expanded[id] && (!VT_ONLY || vt([id, c])))
       .sort((a, b) => vt(b) - vt(a) || b[1].s - a[1].s)
-      .slice(0, PARALLEL)
-      .map(([id]) => id);
+      .slice(0, PARALLEL);
     if (!frontier.length) {
       if (!S.pending.length) break;
       await fetchPending(true);
       continue;
     }
-    await Promise.all(frontier.map(expand));
+    await Promise.all(frontier.map((e) => expand(e[0], vt(e) ? 3 : 1)));
     await fetchPending();
     if (++rounds % 20 === 0) {
       save();

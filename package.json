@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "deploy": "vite build && node --env-file-if-exists=.env scripts/deploy.mjs",
     "data:crawl": "node --env-file=.env scripts/crawl-kr.mjs",
+    "data:vt": "node --env-file=.env scripts/crawl-kr.mjs --vt",
     "sfx:make": ".venv-earshot\\Scripts\\earshot make --spec scripts/sfx.json -o public/sfx"
   },
   "devDependencies": {
