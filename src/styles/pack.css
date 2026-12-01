@@ -1,0 +1,364 @@
+.pk {
+  --seal: 15%;
+  --rx: 0deg;
+  --ry: 0deg;
+  --mx: 50%;
+  --my: 50%;
+  --o: 0;
+  --lc: #ffffff;
+  --lv: 0;
+  --amp: 1;
+  --dir: 1;
+  --zz-b: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 5cqw 100%;
+  --zz-t: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% / 5cqw 100%;
+  position: relative;
+  z-index: 2;
+  width: var(--pk-w, 170px);
+  aspect-ratio: 0.56;
+  container-type: inline-size;
+  transform: rotateX(var(--rx)) rotateY(var(--ry));
+  transition: transform 0.14s ease-out, scale 0.14s ease-out;
+  filter: drop-shadow(0 26px 24px #0007) drop-shadow(0 3px 4px #0004);
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pk-body,
+.pk-top {
+  position: absolute;
+  inset: 0;
+  border-radius: 4cqw;
+  background:
+    radial-gradient(90% 45% at 50% 42%, #ffffff45, #fff0 70%),
+    repeating-linear-gradient(135deg, #ffffff12 0 3cqw, #fff0 3cqw 6cqw),
+    linear-gradient(
+      165deg,
+      color-mix(in srgb, var(--pc) 50%, #fff) 0%,
+      var(--pc) 42%,
+      color-mix(in srgb, var(--pc) 55%, #000) 100%
+    );
+}
+
+.pk-body {
+  clip-path: inset(var(--seal) 0 0 0);
+  -webkit-mask: var(--zz-b);
+  mask: var(--zz-b);
+}
+
+.pk-body::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 7%;
+  background:
+    repeating-linear-gradient(90deg, #0000001f 0 0.8cqw, #fff0 0.8cqw 2cqw),
+    linear-gradient(#0000, #0003);
+}
+
+.pk-top {
+  clip-path: inset(0 0 calc(100% - var(--seal)) 0);
+  -webkit-mask: var(--zz-t);
+  mask: var(--zz-t);
+  transform-origin: 50% 100%;
+}
+
+.pk-top::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: var(--seal);
+  background:
+    repeating-linear-gradient(90deg, #0000001f 0 0.8cqw, #fff0 0.8cqw 2cqw),
+    linear-gradient(#ffffff30, #0000 60%, #0003);
+}
+
+.pk-top span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--seal) * 0.55);
+  translate: 0 -50%;
+  text-align: center;
+  font: 800 4.4cqw/1 var(--body);
+  letter-spacing: 0.14em;
+  color: #fffe;
+  text-shadow: 0 1px 2px #0005;
+}
+
+.pk-art {
+  position: absolute;
+  inset: var(--seal) 0 7% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3.5cqw;
+  color: #fff;
+  text-align: center;
+  text-shadow: 0 2px 8px #0005;
+}
+
+.pk-brand {
+  font: 900 8cqw/1 var(--body);
+  letter-spacing: -0.03em;
+}
+
+.pk-mark {
+  width: 36cqw;
+  aspect-ratio: 0.7;
+  margin: 2cqw 0;
+  border-radius: 5cqw;
+  background: linear-gradient(150deg, #ff3355, #d80028);
+  transform: rotate(-10deg);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 3cqw 7cqw #0005, inset 0 0 0 1cqw #fff3;
+}
+
+.pk-mark span {
+  font-size: 16cqw;
+  color: #fff;
+  transform: rotate(10deg);
+}
+
+.pk-name {
+  font: 800 7.5cqw/1 var(--body);
+  padding: 2cqw 4.5cqw;
+  border-radius: 99px;
+  background: #0000003a;
+}
+
+.pk-sub {
+  font: 700 3.6cqw/1 var(--num);
+  letter-spacing: 0.22em;
+  opacity: 0.75;
+}
+
+.pk-shine {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  clip-path: inset(3cqw 0);
+  border-radius: 4cqw;
+  mix-blend-mode: soft-light;
+  opacity: calc(0.45 + var(--o) * 0.55);
+  background: radial-gradient(farthest-corner circle at var(--mx) var(--my), #fffe 0%, #fff6 22%, #fff0 55%);
+  transition: opacity 0.2s;
+}
+
+.pk-shine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: color-dodge;
+  opacity: calc(0.15 + var(--o) * 0.45);
+  background: repeating-linear-gradient(
+    115deg,
+    #ff7ab8 0%,
+    #ffe27a 8%,
+    #8ff0c2 16%,
+    #8fc6ff 24%,
+    #c9a2ff 32%,
+    #ff7ab8 40%
+  );
+  background-size: 300% 300%;
+  background-position: var(--mx) var(--my);
+}
+
+.pk-seam {
+  position: absolute;
+  left: 5%;
+  right: 5%;
+  top: var(--seal);
+  border-top: 0.8cqw dashed #fffb;
+  translate: 0 -50%;
+  animation: pk-seam 1.2s ease-in-out infinite;
+}
+
+@keyframes pk-seam {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.pk-cut {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--seal);
+  height: 0;
+}
+
+.pk-cut i {
+  position: absolute;
+  top: -0.9cqw;
+  left: 50%;
+  width: 0;
+  height: 1.8cqw;
+  border-radius: 2cqw;
+  background: #fff;
+  box-shadow: 0 0 2cqw 0.6cqw var(--lc), 0 0 7cqw 2cqw var(--lc);
+}
+
+.pk-leak {
+  position: absolute;
+  left: -12%;
+  right: -12%;
+  top: var(--seal);
+  height: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+
+.pk-leak::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -9cqw;
+  height: 18cqw;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--lc), #fff0);
+  filter: blur(1.5cqw);
+  opacity: calc(0.35 + var(--lv) * 0.13);
+}
+
+.pk-leak::after {
+  content: '';
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  bottom: 0;
+  height: 80cqw;
+  background: linear-gradient(to top, var(--lc), #fff0);
+  opacity: 0;
+  mix-blend-mode: screen;
+  filter: blur(2cqw);
+  transition: opacity 0.3s;
+}
+
+.pk.charging .pk-leak,
+.pk.peak .pk-leak,
+.pk.torn .pk-leak {
+  opacity: 1;
+}
+
+.pk.torn .pk-leak::after {
+  opacity: 0.8;
+}
+
+.pk.charging .pk-seam,
+.pk.torn .pk-seam,
+.pk.torn .pk-cut {
+  opacity: 0;
+  animation: none;
+}
+
+.pk.torn .pk-shine {
+  opacity: 0;
+}
+
+.pk.idle {
+  animation: pk-float 2.8s ease-in-out infinite;
+}
+
+@keyframes pk-float {
+  50% {
+    translate: 0 -8px;
+  }
+}
+
+.pk.charging {
+  animation: pk-rattle 0.08s linear infinite;
+}
+
+@keyframes pk-rattle {
+  0% {
+    translate: calc(var(--amp) * -1px) 0;
+  }
+  25% {
+    translate: calc(var(--amp) * 1px) calc(var(--amp) * -0.6px);
+  }
+  50% {
+    translate: calc(var(--amp) * -0.7px) calc(var(--amp) * 0.7px);
+  }
+  75% {
+    translate: calc(var(--amp) * 0.9px) calc(var(--amp) * 0.2px);
+  }
+  100% {
+    translate: 0 0;
+  }
+}
+
+.pk.peak {
+  scale: 1.07;
+  animation-play-state: paused;
+}
+
+.pk.still {
+  transform: none;
+}
+
+.pk.torn .pk-top {
+  animation: pk-tear 0.55s cubic-bezier(0.3, 0.5, 0.4, 1) forwards;
+}
+
+@keyframes pk-tear {
+  0% {
+    transform: none;
+  }
+  25% {
+    transform: translate(calc(var(--dir) * 3cqw), -2cqw) rotate(calc(var(--dir) * 5deg));
+  }
+  100% {
+    transform: translate(calc(var(--dir) * 90cqw), -120cqw) rotate(calc(var(--dir) * 50deg));
+    opacity: 0;
+  }
+}
+
+.pk.fall {
+  pointer-events: none;
+  animation: pk-fall 0.55s cubic-bezier(0.5, 0, 0.75, 0) forwards;
+}
+
+@keyframes pk-fall {
+  to {
+    translate: 0 80vh;
+    rotate: calc(var(--dir) * -8deg);
+    opacity: 0;
+  }
+}
+
+/* 메인 화면의 팩 버튼 */
+.pk-home {
+  display: block;
+  margin: 6px auto 0;
+  padding: 0;
+  perspective: 800px;
+  --pk-w: min(176px, 44vw);
+  border-radius: 12px;
+}
+
+.pk-home .pk {
+  cursor: pointer;
+  touch-action: auto;
+}
+
+.pk-home:active .pk {
+  scale: 0.96;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pk.idle,
+  .pk.charging,
+  .pk-seam {
+    animation: none;
+  }
+}

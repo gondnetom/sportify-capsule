@@ -1,0 +1,494 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: 10px 14px calc(14px + var(--sab));
+  background: radial-gradient(120% 90% at 50% 40%, #1d1d27, #07070a);
+  overflow: hidden;
+  color: #fff;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.overlay-top {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.overlay-top .grow {
+  flex: 1;
+}
+
+.overlay-top .chip {
+  background: #ffffff18;
+  color: #fff;
+  border-radius: 999px;
+  padding: 0 12px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  transition: opacity 0.2s;
+}
+
+.overlay-top .chip b {
+  font: 700 14px/1 var(--num);
+}
+
+.overlay.opening .overlay-top .chip {
+  opacity: 0;
+}
+
+.op-skip {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: #ffffff18;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.overlay.opening .op-skip {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.overlay .close {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #ffffff22;
+  color: #fff;
+  font-size: 20px;
+}
+
+.overlay-body {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 14px;
+  min-height: 0;
+}
+
+.op-scene {
+  --card-w: min(420px, 90vw, calc((100vh - 340px) * 0.68));
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  perspective: 1100px;
+}
+
+.op-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 2%;
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fffc;
+  pointer-events: none;
+  animation: op-hint 1.4s ease-in-out infinite;
+}
+
+@keyframes op-hint {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.op-count {
+  position: absolute;
+  top: 1%;
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  font: 800 13px/1 var(--num);
+  letter-spacing: 0.1em;
+  color: #fff9;
+}
+
+.op-actions {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  align-content: end;
+  min-height: 96px;
+}
+
+.card-links {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 4;
+  margin: 0;
+  justify-content: center;
+  animation: card-links-in 0.3s var(--ease-out) both;
+}
+
+@keyframes card-links-in {
+  from {
+    opacity: 0;
+    translate: 0 -8px;
+  }
+}
+
+.op-note {
+  margin: 0;
+  font-size: 13px;
+  color: #fffc;
+}
+
+/* 배경 빛: 뒤에서 퍼지는 빛 · 집중선 · 암전 */
+.op-fx {
+  --lc: #ffffff;
+  --lv: 0;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.op-burst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 130vmax;
+  height: 130vmax;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--lc), #0000 70%);
+  opacity: calc(0.08 + var(--lv) * 0.12);
+  scale: calc(0.4 + var(--lv) * 0.09);
+  transition: opacity 0.3s, scale 0.4s var(--ease-out), background 0.2s;
+}
+
+.op-fx.c-LR .op-burst {
+  background: radial-gradient(closest-side, #fffe, #fff0 32%),
+    conic-gradient(#ff7ab8, #ffe27a, #8ff0c2, #8fc6ff, #c9a2ff, #ff7ab8);
+  -webkit-mask: radial-gradient(closest-side, #000, #0000 70%);
+  mask: radial-gradient(closest-side, #000, #0000 70%);
+  animation: op-spin 1.6s linear infinite;
+}
+
+@keyframes op-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+.op-rays {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 150vmax;
+  height: 150vmax;
+  translate: -50% -50%;
+  opacity: 0;
+  transition: opacity 0.25s;
+  background: repeating-conic-gradient(#fff0 0 2.6deg, #ffffff38 2.6deg 3.1deg, #fff0 3.1deg 7deg);
+  -webkit-mask: radial-gradient(closest-side, #0000 22%, #000 50%);
+  mask: radial-gradient(closest-side, #0000 22%, #000 50%);
+}
+
+.op-dim {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.3s;
+  background: radial-gradient(closest-side, #0000 35%, #000d 100%);
+}
+
+.op-fx.focus .op-rays {
+  opacity: 1;
+  animation: op-rays 0.16s steps(2) infinite;
+}
+
+.op-fx.focus .op-dim {
+  opacity: 1;
+}
+
+@keyframes op-rays {
+  to {
+    rotate: 2.5deg;
+    scale: 1.03;
+  }
+}
+
+.op-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+}
+
+.op-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.op-ring {
+  position: fixed;
+  z-index: 9;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  border: 3px solid var(--c);
+  box-shadow: 0 0 18px var(--c), inset 0 0 12px var(--c);
+  pointer-events: none;
+}
+
+.op-rk {
+  position: fixed;
+  left: 50%;
+  top: 44%;
+  z-index: 7;
+  translate: -50% -50%;
+  pointer-events: none;
+  font: 900 clamp(92px, 28vw, 180px) / 1 var(--num);
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+  padding: 0 0.08em;
+  background: var(--foil);
+  background-size: 220% 220%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 24px var(--g)) drop-shadow(0 6px 0 #0005);
+  animation: op-rk-in 0.16s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+.op-rk.out {
+  animation: op-rk-out 0.2s ease-in forwards;
+}
+
+@keyframes op-rk-in {
+  from {
+    scale: 2.6;
+    opacity: 0;
+  }
+}
+
+@keyframes op-rk-out {
+  to {
+    scale: 2.2;
+    opacity: 0;
+  }
+}
+
+/* 팩 + 안의 카드 */
+.pk-wrap {
+  --pk-w: min(240px, 60vw, 34vh);
+  --card-w: calc(var(--pk-w) * 1.04);
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.pk-wrap.enter {
+  animation: pk-in 0.6s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+
+@keyframes pk-in {
+  from {
+    translate: 0 60px;
+    scale: 0.7;
+    opacity: 0;
+  }
+}
+
+.op-cards {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 1;
+  width: var(--card-w);
+  aspect-ratio: var(--card-ratio);
+  transform: translate(-50%, -50%) scale(0.86);
+  perspective: 1200px;
+}
+
+.op-card {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 0.5s cubic-bezier(0.3, 1.25, 0.5, 1);
+  translate: calc(var(--i) * 1.2px) calc(var(--i) * -1.8px);
+}
+
+.op-card.flipped {
+  transform: rotateY(180deg);
+}
+
+.op-card .side {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.op-card .front {
+  transform: rotateY(180deg);
+}
+
+.op-card.flipped .back {
+  pointer-events: none;
+}
+
+.op-card .front .holo-card {
+  width: 100%;
+}
+
+.op-card .aura {
+  position: absolute;
+  inset: -6%;
+  border-radius: 12%;
+  background: var(--ac);
+  filter: blur(18px);
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+
+.op-card.glow .aura {
+  opacity: 0.9;
+  animation: op-aura 0.9s ease-in-out infinite;
+}
+
+@keyframes op-aura {
+  50% {
+    opacity: 0.5;
+    scale: 1.04;
+  }
+}
+
+/* 카드 뒷면 */
+.cback {
+  position: absolute;
+  inset: 0;
+  container-type: inline-size;
+  border-radius: 6.5% / 4.6%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(80% 60% at 50% 42%, #ff003355, #fff0 70%),
+    repeating-conic-gradient(from 0deg at 50% 42%, #ffffff08 0 10deg, #fff0 10deg 20deg),
+    linear-gradient(160deg, #1b1b22, #0b0b0f);
+  box-shadow: 0 20px 40px #0006, inset 0 0 0 3px #ffffff22, inset 0 0 0 7px #ff003333;
+  transition: box-shadow 0.3s;
+}
+
+.op-card.glow .cback {
+  box-shadow: 0 0 0 2px #fff8, 0 20px 40px #0006, inset 0 0 0 3px #ffffff55;
+}
+
+.cback .mk {
+  width: 34cqw;
+  aspect-ratio: 0.7;
+  border-radius: 5cqw;
+  background: linear-gradient(150deg, #ff3355, #d80028);
+  transform: rotate(-10deg);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 4cqw 10cqw #ff003366;
+}
+
+.cback .mk span {
+  color: #fff;
+  font-size: 14cqw;
+  transform: rotate(10deg);
+}
+
+.cback b {
+  position: absolute;
+  bottom: 10%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font: 900 4cqw/1 var(--num);
+  letter-spacing: 0.24em;
+  color: #fff;
+  opacity: 0.65;
+}
+
+.cback::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, #fff0 35%, #ffffff30 50%, #fff0 65%);
+  background-size: 250% 250%;
+  animation: cb-sweep 2.4s ease-in-out infinite;
+}
+
+@keyframes cb-sweep {
+  from {
+    background-position: 100% 100%;
+  }
+  to {
+    background-position: 0% 0%;
+  }
+}
+
+/* 10연 요약 */
+.op-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  width: min(960px, 100%, calc(170vh - 440px));
+  align-content: center;
+  perspective: 900px;
+}
+
+.op-grid .holo-card {
+  width: 100%;
+}
+
+.op-grid .holo-card :is(.desc, .subs small, .subs em) {
+  display: none;
+}
+
+.op-grid .cell {
+  animation: cell-in 0.4s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+  animation-delay: calc(var(--i) * 45ms);
+}
+
+@keyframes cell-in {
+  from {
+    translate: 0 18px;
+    scale: 0.85;
+    opacity: 0;
+  }
+}
+
+@media (max-width: 520px) {
+  .op-grid {
+    gap: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .op-fx.focus .op-rays,
+  .op-fx.c-LR .op-burst,
+  .op-card.glow .aura,
+  .cback::after,
+  .op-hint {
+    animation: none;
+  }
+}

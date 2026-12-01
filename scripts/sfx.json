@@ -1,0 +1,23 @@
+{
+  "format": "webm,mp3",
+  "sounds": [
+    { "name": "tap", "want": "a soft tap" },
+    { "name": "pack_in", "want": "a soft whoosh" },
+    { "name": "cut", "want": "a quick swish of a blade" },
+    { "name": "charge", "want": "a short bright chime", "sound": "coin/bright" },
+    { "name": "peak", "want": "a rising whoosh" },
+    { "name": "tear", "want": "paper ripped", "sound": "paper/rip" },
+    { "name": "slide", "want": "a page sliding" },
+    { "name": "glow", "want": "a small burst of bright sparkles", "sound": "sparkle/burst" },
+    { "name": "flip", "want": "a playing card dealt", "sound": "paper/card" },
+    { "name": "reveal_n", "want": "a soft pop" },
+    { "name": "reveal_r", "want": "a bright success chime" },
+    { "name": "reveal_sr", "want": "a magical shimmering sparkle", "sound": "sparkle/magic", "dur": 1.6 },
+    { "name": "reveal_ssr", "want": "a success triad", "sound": "success/triad" },
+    { "name": "reveal_ur", "want": "a heavy cinematic impact" },
+    { "name": "reveal_lr", "want": "an epic victory fanfare" },
+    { "name": "next", "want": "a fast whoosh" },
+    { "name": "summary", "want": "a level up jingle", "sound": "level_up/fanfare" },
+    { "name": "fav", "want": "a rocker switch on", "sound": "toggle/rocker_on" }
+  ]
+}

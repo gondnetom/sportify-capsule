@@ -1,0 +1,335 @@
+/**
+ * 국내 유튜브 채널 상위 N개(기본 10,000) 수집 → public/data/channels.json
+ *
+ * YouTube API 에는 "국가별 구독자 순위" 가 없어서, 큰 채널부터 차례로
+ *   - 공개 구독 목록(subscriptions.list, 1 unit)
+ *   - 추천 채널 섹션(channelSections.list, 1 unit)
+ * 을 따라가며 채널을 발견하고(구독자 많은 채널을 먼저 확장), channels.list(50개당 1 unit)로 구독자를 확인한다.
+ * 첫 실행엔 카테고리 키워드 검색(search.list, 100 units)으로 시드를 넓힌다.
+ *
+ * 진행 상태는 scripts/.crawl/state.json 에 저장되어 쿼터가 끝나면 다음 날 이어서 실행된다.
+ * 키는 .env 의 YT_API_KEY 에서만 읽고 요청 헤더로만 보낸다.
+ *
+ *   npm run data:crawl                 # 기본 예산 9,000 units
+ *   npm run data:crawl -- --budget=3000
+ *   npm run data:crawl -- --build      # API 호출 없이 결과 파일만 다시 생성
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const STATE_DIR = path.join(__dirname, '.crawl');
+const STATE_FILE = path.join(STATE_DIR, 'state.json');
+const OUT_FILE = path.resolve(__dirname, '../public/data/channels.json');
+const API = 'https://www.googleapis.com/youtube/v3';
+
+const args = Object.fromEntries(
+  process.argv.slice(2).map((a) => {
+    const [k, v] = a.replace(/^--/, '').split('=');
+    return [k, v ?? true];
+  }),
+);
+const BUDGET = Number(args.budget || 9000);
+const TOP_N = Number(args.top || 10000);
+const MIN_SUBS = 10000;
+const PARALLEL = 6;
+
+/** 순위 구간(상위 비율) → 레어도. rate 는 뽑기 확률(%) */
+const TIERS = [
+  { key: 'LR', share: 0.001, rate: 0.5, pt: 150 },
+  { key: 'UR', share: 0.005, rate: 1.5, pt: 50 },
+  { key: 'SSR', share: 0.03, rate: 6, pt: 20 },
+  { key: 'SR', share: 0.1, rate: 12, pt: 10 },
+  { key: 'R', share: 0.3, rate: 30, pt: 4 },
+  { key: 'N', share: 1, rate: 50, pt: 2 },
+];
+
+const PACKS = ['game', 'vtuber', 'music', 'entertain', 'knowledge', 'life'];
+
+const SEARCH_SEEDS = [
+  '먹방', '게임', '브이로그', '뷰티', '요리', 'K-POP', '예능', '교육', '키즈', '동물',
+  '스포츠', '자동차', 'IT 리뷰', '버튜버', '영화 리뷰', 'ASMR', '여행', '뉴스', '댄스', '운동',
+  '주식', '코미디', '애니메이션', '웹드라마',
+];
+
+const SEED_IDS = [
+  'UCOmHUn--16B90oW2L6FRR3A', // BLACKPINK
+  'UCLkAepWjdylmXSltofFvsYQ', // BANGTANTV
+  'UC3IZKseVpdzPSBaWxBxundA', // HYBE LABELS
+  'UCEf_Bc-KVd7onSeifS3py9g', // SMTOWN
+  'UCaO6TYtlC8U5ttz62hTrZgg', // JYP Entertainment
+  'UCweOkPb1wVVH0Q0Tlj4a5Pw', // 1theK
+  'UCbD8EppRX3ZwJSou-TVo90A', // Mnet K-POP
+  'UCcdwLMPsaU2ezNSJU1nFoBQ', // Pinkfong
+];
+
+const KEY = process.env.YT_API_KEY;
+const onlyBuild = !!args.build;
+if (!KEY && !onlyBuild) {
+  console.error('YT_API_KEY 가 없습니다. .env 에 YT_API_KEY=... 를 넣고 `npm run data:crawl` 로 실행하세요.');
+  process.exit(1);
+}
+
+class QuotaError extends Error {}
+
+let used = 0;
+async function yt(endpoint, params, cost = 1) {
+  if (used + cost > BUDGET) throw new QuotaError('budget');
+  used += cost;
+  const res = await fetch(`${API}/${endpoint}?${new URLSearchParams(params)}`, {
+    headers: { 'x-goog-api-key': KEY },
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const reason = body?.error?.errors?.[0]?.reason || String(res.status);
+    if (reason === 'quotaExceeded' || reason === 'dailyLimitExceeded' || reason === 'rateLimitExceeded') {
+      throw new QuotaError(reason);
+    }
+    const err = new Error(`${endpoint} ${reason}`);
+    err.reason = reason;
+    throw err;
+  }
+  return body;
+}
+
+const load = () => {
+  try {
+    return JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
+  } catch {
+    return { ch: {}, pending: [], expanded: {}, searched: {} };
+  }
+};
+const S = load();
+const save = () => {
+  fs.mkdirSync(STATE_DIR, { recursive: true });
+  fs.writeFileSync(STATE_FILE, JSON.stringify(S));
+};
+
+/** 한글 표기가 없는 국내 기업·키즈 채널 등 휴리스틱으로 못 잡는 채널 */
+const KR_ALLOW = new Set(SEED_IDS);
+
+const HANGUL = /[\uac00-\ud7a3]/;
+const KR_HINT = /\bkorea|k-?pop|seoul|대한민국/i;
+const isKorean = (id, c) => {
+  if (c.t == null || c.s < MIN_SUBS || / - (Topic|주제)$/.test(c.t)) return false;
+  if (KR_ALLOW.has(id)) return true;
+  if (c.country && c.country !== 'KR') return false;
+  return (
+    c.country === 'KR' ||
+    c.lang?.startsWith('ko') ||
+    HANGUL.test(c.t) ||
+    (c.d.match(/[\uac00-\ud7a3]/g) || []).length >= 8 ||
+    KR_HINT.test(`${c.t} ${c.d.slice(0, 400)}`)
+  );
+};
+
+function queue(ids) {
+  const pend = new Set(S.pending);
+  for (const id of ids) if (id && !S.ch[id] && !pend.has(id)) pend.add(id);
+  S.pending = [...pend];
+}
+
+async function fetchPending(force = false) {
+  while (S.pending.length >= 50 || (force && S.pending.length)) {
+    const batch = S.pending.slice(0, 50);
+    const r = await yt('channels', {
+      part: 'snippet,statistics,topicDetails',
+      id: batch.join(','),
+      maxResults: '50',
+    });
+    const got = new Set();
+    for (const it of r.items || []) {
+      got.add(it.id);
+      const sn = it.snippet || {};
+      const st = it.statistics || {};
+      const th = sn.thumbnails || {};
+      const s = st.hiddenSubscriberCount ? 0 : Number(st.subscriberCount || 0);
+      if (s < MIN_SUBS) {
+        S.ch[it.id] = { kr: false, s };
+        continue;
+      }
+      const c = {
+        t: sn.title || '',
+        d: (sn.description || '').slice(0, 600),
+        country: sn.country || '',
+        lang: sn.defaultLanguage || '',
+        s,
+        v: Number(st.viewCount || 0),
+        h: sn.customUrl || '',
+        i: (th.high || th.medium || th.default || {}).url || '',
+        tp: (it.topicDetails?.topicCategories || []).map((u) => u.split('/').pop()),
+      };
+      c.kr = isKorean(it.id, c);
+      S.ch[it.id] = c;
+    }
+    for (const id of batch) if (!got.has(id)) S.ch[id] = { kr: false, s: 0 };
+    S.pending = S.pending.slice(batch.length);
+  }
+}
+
+async function expand(id) {
+  const found = [];
+  try {
+    const r = await yt('subscriptions', { part: 'snippet', channelId: id, maxResults: '50' });
+    for (const it of r.items || []) found.push(it.snippet?.resourceId?.channelId);
+  } catch (e) {
+    if (e instanceof QuotaError) throw e;
+  }
+  try {
+    const r = await yt('channelSections', { part: 'contentDetails', channelId: id });
+    for (const it of r.items || []) for (const c of it.contentDetails?.channels || []) found.push(c);
+  } catch (e) {
+    if (e instanceof QuotaError) throw e;
+  }
+  S.expanded[id] = 1;
+  queue(found);
+}
+
+async function crawl() {
+  queue(SEED_IDS);
+  try {
+    queue(JSON.parse(fs.readFileSync(path.join(__dirname, 'seed-ids.json'), 'utf8')));
+  } catch {}
+  const stale = Object.entries(S.ch)
+    .filter(([, c]) => c.t == null && c.s >= MIN_SUBS)
+    .map(([id]) => id);
+  if (stale.length) {
+    console.log(`예전 기준으로 해외 처리된 ${stale.length.toLocaleString()}개 채널 정보 다시 받기`);
+    for (const id of stale) delete S.ch[id];
+    queue(stale);
+  }
+  for (const q of args['no-search'] ? [] : SEARCH_SEEDS) {
+    if (S.searched[q]) continue;
+    let r;
+    try {
+      r = await yt(
+        'search',
+        { part: 'snippet', type: 'channel', q, regionCode: 'KR', relevanceLanguage: 'ko', order: 'viewCount', maxResults: '50' },
+        100,
+      );
+    } catch (e) {
+      if (!(e instanceof QuotaError) || e.message === 'budget') throw e;
+      console.log('검색 일일 한도 소진 — 이번 실행은 검색 없이 진행하고, 다음 실행에서 남은 키워드를 검색합니다.');
+      break;
+    }
+    queue((r.items || []).map((it) => it.snippet?.channelId));
+    S.searched[q] = 1;
+    save();
+  }
+  await fetchPending(true);
+
+  let rounds = 0;
+  for (;;) {
+    const frontier = Object.entries(S.ch)
+      .filter(([id, c]) => c.kr && !S.expanded[id])
+      .sort((a, b) => b[1].s - a[1].s)
+      .slice(0, PARALLEL)
+      .map(([id]) => id);
+    if (!frontier.length) {
+      if (!S.pending.length) break;
+      await fetchPending(true);
+      continue;
+    }
+    await Promise.all(frontier.map(expand));
+    await fetchPending();
+    if (++rounds % 20 === 0) {
+      save();
+      const kr = Object.values(S.ch).filter((c) => c.kr).length;
+      console.log(`  ${used} units · 국내 채널 ${kr.toLocaleString()}개 발견 · 확장 ${Object.keys(S.expanded).length}`);
+    }
+  }
+}
+
+const PACK_TOPICS = {
+  game: /game|Video_game/i,
+  music: /music|Music/,
+  life: /Food|Lifestyle|Fashion|Physical_attractiveness|Health|Hobby|Pet|Tourism|Vehicle|Sport|football|ball|Boxing|Golf|Mixed_martial|Wrestling/i,
+  knowledge: /Knowledge|Technology|Society|Politics|Business|Military|Religion|Science|Education/i,
+  entertain: /Entertainment|Film|Humour|Television|Performing_arts/i,
+};
+const VTUBER = /버튜버|버츄얼|버추얼|브이튜버|vtuber|v-tuber|virtual youtuber/i;
+
+function packOf(c) {
+  if (VTUBER.test(`${c.t} ${c.d.slice(0, 300)}`)) return 'vtuber';
+  const score = Object.fromEntries(Object.keys(PACK_TOPICS).map((k) => [k, 0]));
+  for (const t of c.tp) for (const [k, re] of Object.entries(PACK_TOPICS)) if (re.test(t)) score[k]++;
+  if (score.game) return 'game';
+  const order = ['music', 'life', 'knowledge', 'entertain'];
+  const best = order.reduce((b, k) => (score[k] > score[b] ? k : b), 'entertain');
+  return score[best] ? best : 'entertain';
+}
+
+function oneLine(d) {
+  const line = d
+    .split('\n')
+    .map((s) => s.replace(/https?:\/\/\S+|\S+@\S+\.\S+/g, '').trim())
+    .find((s) => s.length >= 2);
+  return (line || '').slice(0, 60);
+}
+
+const iconToken = (url) => {
+  const m = /^https:\/\/yt3\.ggpht\.com\/([^=]+)=/.exec(url);
+  return m ? m[1] : url;
+};
+
+function build() {
+  for (const [id, c] of Object.entries(S.ch)) c.kr = isKorean(id, c);
+  const list = Object.entries(S.ch)
+    .filter(([, c]) => c.kr)
+    .sort((a, b) => b[1].s - a[1].s || b[1].v - a[1].v)
+    .slice(0, TOP_N);
+  const n = list.length;
+  const cut = TIERS.map((t) => Math.max(1, Math.round(n * t.share)));
+  const tierAt = (i) => TIERS[cut.findIndex((c) => i < c)].key;
+
+  const rows = list.map(([id, c], i) => [
+    id,
+    c.t,
+    PACKS.indexOf(packOf(c)),
+    c.s,
+    tierAt(i),
+    c.h.replace(/^@/, ''),
+    oneLine(c.d),
+    iconToken(c.i),
+  ]);
+
+  const out = {
+    ver: `kr-top-${new Date().toISOString().slice(0, 10)}`,
+    date: new Date().toISOString().slice(0, 10),
+    packs: PACKS,
+    ranks: TIERS.map((t, k) => ({ key: t.key, top: cut[k], rate: t.rate, pt: t.pt })),
+    cols: ['id', 'name', 'pack', 'subs', 'rank', 'handle', 'desc', 'icon'],
+    rows,
+  };
+  fs.mkdirSync(path.dirname(OUT_FILE), { recursive: true });
+  fs.writeFileSync(OUT_FILE, JSON.stringify(out));
+
+  console.log(`\n결과: ${n.toLocaleString()}명 → ${path.relative(process.cwd(), OUT_FILE)}`);
+  let prev = 0;
+  for (const [k, t] of TIERS.entries()) {
+    const a = list[prev]?.[1].s;
+    const b = list[cut[k] - 1]?.[1].s;
+    if (a != null) console.log(`  ${t.key.padEnd(3)} ${String(cut[k] - prev).padStart(5)}명  순위 ${prev + 1}~${cut[k]}  구독자 ${b.toLocaleString()} ~ ${a.toLocaleString()}`);
+    prev = cut[k];
+  }
+  const pc = Object.fromEntries(PACKS.map((p) => [p, 0]));
+  for (const r of rows) pc[PACKS[r[2]]]++;
+  console.log('  장르', pc);
+}
+
+if (!onlyBuild) {
+  try {
+    await crawl();
+    console.log('발견 가능한 채널을 모두 확장했습니다.');
+  } catch (e) {
+    if (!(e instanceof QuotaError)) {
+      save();
+      throw e;
+    }
+    console.log(e.message === 'budget' ? `예산(${BUDGET} units) 도달 — 다음 실행에서 이어집니다.` : `YouTube 쿼터 소진(${e.message}) — 내일 이어서 실행하세요.`);
+  }
+  save();
+  console.log(`이번 실행 사용량 약 ${used.toLocaleString()} units`);
+}
+build();
