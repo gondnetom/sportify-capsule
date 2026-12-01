@@ -62,6 +62,11 @@ const VT_SEARCH_SEEDS = [
   '버튜버 게임', '버츄얼 아이돌', '개인세 버튜버', '버튜버 클립', 'VTuber KR',
 ];
 
+/** 유명 소속·그룹이 빠지지 않도록 이름으로도 한 번씩 찾는다 (관련도순만) */
+const VT_NAME_SEEDS = [
+  '스텔라이브', '이세계아이돌', '왁타버스', '아이리 칸나', '니지산지 KR', '버추얼 걸그룹', '버추얼 보이그룹', '치지직 버튜버',
+];
+
 const SEED_IDS = [
   'UCOmHUn--16B90oW2L6FRR3A', // BLACKPINK
   'UCLkAepWjdylmXSltofFvsYQ', // BANGTANTV
@@ -73,9 +78,13 @@ const SEED_IDS = [
   'UCcdwLMPsaU2ezNSJU1nFoBQ', // Pinkfong
 ];
 
-const KEY = process.env.YT_API_KEY;
+/** YT_API_KEY, YT_API_KEY_2, ... — 한 키의 쿼터가 끝나면 다음 키로 넘어간다 (BUDGET 은 키마다 적용) */
+const KEYS = Object.entries(process.env)
+  .filter(([k, v]) => /^YT_API_KEY(_\d+)?$/.test(k) && v)
+  .sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true }))
+  .map(([, v]) => v);
 const onlyBuild = !!args.build;
-if (!KEY && !onlyBuild) {
+if (!KEYS.length && !onlyBuild) {
   console.error('YT_API_KEY 가 없습니다. .env 에 YT_API_KEY=... 를 넣고 `npm run data:crawl` 로 실행하세요.');
   process.exit(1);
 }
@@ -83,23 +92,37 @@ if (!KEY && !onlyBuild) {
 class QuotaError extends Error {}
 
 let used = 0;
+let usedTotal = 0;
+let keyIdx = 0;
+const nextKey = (why) => {
+  keyIdx++;
+  used = 0;
+  if (keyIdx < KEYS.length) console.log(`  키 ${keyIdx}번 ${why} → 키 ${keyIdx + 1}번으로 계속`);
+};
 async function yt(endpoint, params, cost = 1) {
-  if (used + cost > BUDGET) throw new QuotaError('budget');
-  used += cost;
-  const res = await fetch(`${API}/${endpoint}?${new URLSearchParams(params)}`, {
-    headers: { 'x-goog-api-key': KEY },
-  });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const reason = body?.error?.errors?.[0]?.reason || String(res.status);
-    if (reason === 'quotaExceeded' || reason === 'dailyLimitExceeded' || reason === 'rateLimitExceeded') {
-      throw new QuotaError(reason);
+  for (;;) {
+    if (keyIdx >= KEYS.length) throw new QuotaError('budget');
+    if (used + cost > BUDGET) {
+      nextKey('예산 도달');
+      continue;
     }
+    used += cost;
+    usedTotal += cost;
+    const res = await fetch(`${API}/${endpoint}?${new URLSearchParams(params)}`, {
+      headers: { 'x-goog-api-key': KEYS[keyIdx] },
+    });
+    const body = await res.json().catch(() => ({}));
+    if (res.ok) return body;
+    const reason = body?.error?.errors?.[0]?.reason || String(res.status);
+    if (reason === 'quotaExceeded' || reason === 'dailyLimitExceeded') {
+      nextKey('쿼터 소진');
+      continue;
+    }
+    if (reason === 'rateLimitExceeded') throw new QuotaError(reason);
     const err = new Error(`${endpoint} ${reason}`);
     err.reason = reason;
     throw err;
   }
-  return body;
 }
 
 const load = () => {
@@ -234,6 +257,7 @@ async function crawl() {
   }
   // 버튜버는 관련도순 + 최신순(갓 데뷔한 작은 채널)으로 찾는다
   const searches = [
+    ...VT_NAME_SEEDS.map((q) => ({ q, order: 'relevance', key: `vt:${q}:relevance` })),
     ...VT_SEARCH_SEEDS.flatMap((q) => ['relevance', 'date'].map((order) => ({ q, order, key: `vt:${q}:${order}` }))),
     ...(VT_ONLY ? [] : SEARCH_SEEDS.map((q) => ({ q, order: 'viewCount', key: q }))),
   ];
@@ -275,7 +299,7 @@ async function crawl() {
     if (++rounds % 20 === 0) {
       save();
       const kr = Object.values(S.ch).filter((c) => c.kr).length;
-      console.log(`  ${used} units · 국내 채널 ${kr.toLocaleString()}개 발견 · 확장 ${Object.keys(S.expanded).length}`);
+      console.log(`  ${usedTotal} units · 국내 채널 ${kr.toLocaleString()}개 발견 · 확장 ${Object.keys(S.expanded).length}`);
     }
   }
 }
@@ -365,9 +389,9 @@ if (!onlyBuild) {
       save();
       throw e;
     }
-    console.log(e.message === 'budget' ? `예산(${BUDGET} units) 도달 — 다음 실행에서 이어집니다.` : `YouTube 쿼터 소진(${e.message}) — 내일 이어서 실행하세요.`);
+    console.log(e.message === 'budget' ? `모든 키(${KEYS.length}개)의 예산·쿼터 소진 — 다음 실행에서 이어집니다.` : `YouTube 요청 제한(${e.message}) — 잠시 뒤 다시 실행하세요.`);
   }
   save();
-  console.log(`이번 실행 사용량 약 ${used.toLocaleString()} units`);
+  console.log(`이번 실행 사용량 약 ${usedTotal.toLocaleString()} units`);
 }
 build();

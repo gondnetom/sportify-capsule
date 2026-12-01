@@ -9,14 +9,19 @@ const git = (args, cwd = root) => execFileSync('git', args, { cwd, stdio: ['igno
 
 if (!existsSync(path.join(dist, 'index.html'))) throw new Error('dist 가 없습니다. 먼저 빌드하세요.');
 
-const key = process.env.YT_API_KEY;
-if (key) {
+const keys = Object.entries(process.env)
+  .filter(([k, v]) => /^YT_API_KEY(_\d+)?$/.test(k) && v)
+  .map(([, v]) => v);
+if (keys.length) {
   const walk = (dir) =>
     readdirSync(dir).flatMap((n) => {
       const p = path.join(dir, n);
       return statSync(p).isDirectory() ? walk(p) : [p];
     });
-  const leak = walk(dist).find((f) => readFileSync(f).includes(key));
+  const leak = walk(dist).find((f) => {
+    const buf = readFileSync(f);
+    return keys.some((k) => buf.includes(k));
+  });
   if (leak) throw new Error(`비밀 키가 배포 파일에 포함됨: ${path.relative(root, leak)}`);
 }
 
