@@ -417,6 +417,67 @@ main.gacha {
   color: #fff;
 }
 
+.actions button:disabled {
+  opacity: 0.5;
+}
+
+.ach-toast {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + var(--head-h) + 8px);
+  left: 50%;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: #1f1f1ff2;
+  border: 1px solid #ffd54f66;
+  box-shadow: 0 8px 24px #0009;
+  color: var(--text);
+  pointer-events: none;
+  translate: -50% 0;
+  animation: ach-in 0.32s var(--ease-out);
+  transition:
+    opacity 0.25s,
+    translate 0.25s;
+}
+
+.ach-toast.out {
+  opacity: 0;
+  translate: -50% -12px;
+}
+
+.ach-toast small {
+  flex: none;
+  color: #ffd54f;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ach-toast b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+}
+
+.ach-toast em {
+  flex: none;
+  font: 700 14px/1 var(--num);
+  font-style: normal;
+  color: #ffd54f;
+}
+
+@keyframes ach-in {
+  from {
+    opacity: 0;
+    translate: -50% -16px;
+  }
+}
+
 .op-actions .actions {
   width: min(440px, 100%);
 }

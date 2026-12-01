@@ -27,7 +27,7 @@ const m3d = webglOK() ? new Machine3D() : null;
 if (import.meta.env.DEV) window.__m3d = m3d;
 const FX_MODES = [
   { key: 'all', label: '전부 보기' },
-  { key: 'sr', label: 'SR 이상만' },
+  { key: 'sr', label: '기본' },
   { key: 'skip', label: '건너뛰기' },
 ];
 const Z_PAGE = 120;
@@ -242,7 +242,7 @@ function pullTen() {
   if (results.length) startOpening(results, 'ten');
 }
 
-function pullGuaranteed(minKey, cost) {
+function pullGuaranteed(minKey, cost, again = false) {
   if (!canPull()) return;
   if (S.pt < cost) {
     alert(`${minKey} 확정 뽑기에 ${cost}p가 필요해요. (${cost - S.pt}p 부족)`);
@@ -260,7 +260,7 @@ function pullGuaranteed(minKey, cost) {
     return;
   }
   save();
-  startOpening([r], 'one');
+  startOpening([r], 'one', again, { minKey, cost });
 }
 
 function openOverlay() {
@@ -268,7 +268,7 @@ function openOverlay() {
   document.body.classList.add('lock');
 }
 
-function startOpening(results, kind, again = false) {
+function startOpening(results, kind, again = false, guar = null) {
   openOverlay();
   const ov = $('overlay');
   ov.classList.add('opening');
@@ -282,7 +282,8 @@ function startOpening(results, kind, again = false) {
     onFinish: () => {
       ov.classList.remove('opening');
       opening = null;
-      renderActions(results, kind);
+      renderActions(results, kind, guar);
+      flushAchToast();
     },
   };
   if (m3d) {
@@ -393,7 +394,7 @@ function focusResult(scene, r) {
   };
 }
 
-function renderActions(results, kind) {
+function renderActions(results, kind, guar = null) {
   const box = $('ov-body').querySelector('.op-actions');
   if (!box) return;
   const scene = $('ov-body').querySelector('.op-scene');
@@ -413,10 +414,15 @@ function renderActions(results, kind) {
   } else {
     const { card, isNew } = results[0];
     const note = kind === 'detail' ? `보유 ×${S.owned[card.id] || 0}` : `${isNew ? 'NEW · ' : ''}+${gain}p`;
-    const tail =
-      kind === 'detail'
-        ? `<button type="button" class="wide" data-act="close">${btnHtml(ICON.close, '닫기')}</button>`
-        : `<button type="button" class="primary wide" data-act="again-one">${btnHtml(ICON.again, '한번 더')}</button>`;
+    const againOne = `<button type="button" class="primary wide" data-act="again-one">${btnHtml(ICON.again, '한번 더')}</button>`;
+    let tail = againOne;
+    if (kind === 'detail') {
+      tail = `<button type="button" class="wide" data-act="close">${btnHtml(ICON.close, '닫기')}</button>`;
+    } else if (guar && S.pt >= guar.cost) {
+      tail = `<button type="button" class="primary wide" data-act="again-guar">${btnHtml(ICON.again, `${guar.minKey} 확정 한번 더 · ${guar.cost}p`)}</button>`;
+    } else if (guar) {
+      tail = `<button type="button" class="wide" disabled>${guar.minKey} 확정 · ${guar.cost - S.pt}p 부족</button>`;
+    }
     box.innerHTML = `
       <p class="op-note">${note}</p>
       <div class="actions">${tail}</div>`;
@@ -428,6 +434,7 @@ function renderActions(results, kind) {
     const act = btn.dataset.act;
     closeOverlay();
     if (act === 'again-one') pullOne(true);
+    else if (act === 'again-guar') pullGuaranteed(guar.minKey, guar.cost, true);
     else if (act === 'again-ten') pullTen();
   };
 }
@@ -450,6 +457,7 @@ function closeOverlay() {
   document.body.classList.remove('lock');
   homeMachine();
   paintChrome();
+  setTimeout(flushAchToast);
   if (view === 'gacha') {
     paintPacks();
     paintOdds();
@@ -737,14 +745,42 @@ function grantNewAch() {
   if (!CH.length) return 0;
   if (!S.claimed) S.claimed = {};
   const g = achGroups();
-  let gain = 0;
+  const got = [];
   for (const a of flattenAch(g)) {
     if (!a.done || S.claimed[a.id]) continue;
     S.claimed[a.id] = 1;
-    gain += a.reward;
+    got.push(a);
   }
-  if (gain) S.pt += gain;
+  if (!got.length) return 0;
+  const gain = got.reduce((s, a) => s + a.reward, 0);
+  S.pt += gain;
+  achQueue.push(...got);
+  setTimeout(flushAchToast);
   return gain;
+}
+
+const achQueue = [];
+let toastBusy = false;
+
+/** 뽑기 연출이 끝난 뒤에 띄워야 결과를 미리 알려 주지 않는다 */
+function flushAchToast() {
+  if (toastBusy || opening || !achQueue.length) return;
+  const list = achQueue.length > 3 ? achQueue.splice(0) : achQueue.splice(0, 1);
+  const gain = list.reduce((s, a) => s + a.reward, 0);
+  const title = list.length > 1 ? `업적 ${fmt(list.length)}개 달성` : list[0].title;
+  const el = document.createElement('div');
+  el.className = 'ach-toast';
+  el.setAttribute('role', 'status');
+  el.innerHTML = `<small>업적 달성</small><b>${escapeText(title)}</b><em>+${fmt(gain)}p</em>`;
+  document.body.appendChild(el);
+  toastBusy = true;
+  sfx.play('pop', { rate: 1.35, gain: 0.8 });
+  setTimeout(() => el.classList.add('out'), 2200);
+  setTimeout(() => {
+    el.remove();
+    toastBusy = false;
+    flushAchToast();
+  }, 2500);
 }
 
 function achRow(a) {

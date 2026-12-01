@@ -53,8 +53,9 @@ const TIERS = [
 
 const PACKS = ['game', 'lol', 'vtuber', 'music', 'entertain', 'knowledge', 'life'];
 
-/** 국적과 상관없이 넣는 채널. famous 는 범세계적으로 유명한 사람, lol 은 롤로 유명한 사람·팀, vtuber 는 외국 버튜버 대표 */
+/** 국적과 상관없이 넣는 채널. pick 은 구독자 수와 상관없이 직접 고른 채널(핸들: 장르), famous 는 범세계적으로 유명한 사람, lol 은 롤로 유명한 사람·팀, vtuber 는 외국 버튜버 대표 */
 const EXTRA_HANDLES = JSON.parse(fs.readFileSync(path.join(__dirname, 'extra-handles.json'), 'utf8'));
+const PICK_IDS = new Set();
 const FAMOUS_IDS = new Set();
 const LOL_IDS = new Set();
 const VT_EXTRA = new Set();
@@ -179,6 +180,7 @@ const HANGUL = /[\uac00-\ud7a3]/;
 const KR_HINT = /\bkorea|k-?pop|seoul|대한민국/i;
 const isKorean = (id, c) => {
   if (c.t == null || / - (Topic|주제)$/.test(c.t)) return false;
+  if (PICK_IDS.has(id)) return true;
   if (FAMOUS_IDS.has(id)) return c.s >= MIN_SUBS;
   if (LOL_IDS.has(id)) return c.s >= LOL_MIN_SUBS;
   if (isVtuber(id, c) && c.s >= VT_MIN_SUBS) {
@@ -219,7 +221,8 @@ async function fetchPending(force = false) {
       const st = it.statistics || {};
       const th = sn.thumbnails || {};
       const s = st.hiddenSubscriberCount ? 0 : Number(st.subscriberCount || 0);
-      if (s < VT_MIN_SUBS) {
+      const pick = PICK_IDS.has(it.id);
+      if (s < VT_MIN_SUBS && !pick) {
         S.ch[it.id] = { kr: false, s, vtc: 1 };
         continue;
       }
@@ -234,7 +237,7 @@ async function fetchPending(force = false) {
         i: (th.high || th.medium || th.default || {}).url || '',
         tp: (it.topicDetails?.topicCategories || []).map((u) => u.split('/').pop()),
       };
-      if (s < MIN_SUBS && !isVtuber(it.id, c) && !(LOL_IDS.has(it.id) && s >= LOL_MIN_SUBS)) {
+      if (s < MIN_SUBS && !pick && !isVtuber(it.id, c) && !(LOL_IDS.has(it.id) && s >= LOL_MIN_SUBS)) {
         S.ch[it.id] = { kr: false, s, vtc: 1 };
         continue;
       }
@@ -281,7 +284,8 @@ function stateByHandle() {
 function takeResolved(group, bucket) {
   const known = stateByHandle();
   const missing = [];
-  for (const raw of EXTRA_HANDLES[group] || []) {
+  const handles = EXTRA_HANDLES[group] || [];
+  for (const raw of Array.isArray(handles) ? handles : Object.keys(handles)) {
     const key = raw.replace(/^@/, '').toLowerCase();
     const id = known.get(key) || S.resolved[key] || '';
     if (id) bucket.add(id);
@@ -312,6 +316,7 @@ async function resolveMissing(keys, bucket) {
 
 async function prepareExtra() {
   const jobs = [
+    ['pick', PICK_IDS],
     ['famous', FAMOUS_IDS],
     ['lol', LOL_IDS],
     ['vtuber', VT_EXTRA],
@@ -327,7 +332,7 @@ async function prepareExtra() {
     }
   }
   const left = pending.flatMap(([, , missing]) => missing).filter((key) => !S.resolved[key]);
-  console.log(`지정 채널: 유명 ${FAMOUS_IDS.size} · 롤 ${LOL_IDS.size} · 버튜버 ${VT_EXTRA.size}${left.length ? ` · 다음 쿼터에 ${left.length}개` : ''}`);
+  console.log(`지정 채널: 직접 ${PICK_IDS.size} · 유명 ${FAMOUS_IDS.size} · 롤 ${LOL_IDS.size} · 버튜버 ${VT_EXTRA.size}${left.length ? ` · 다음 쿼터에 ${left.length}개` : ''}`);
 }
 
 const WORLD_SEARCHES = [
@@ -339,7 +344,8 @@ const WORLD_SEARCHES = [
 
 async function crawl() {
   queue(SEED_IDS);
-  queue([...FAMOUS_IDS, ...LOL_IDS, ...VT_EXTRA]);
+  for (const id of PICK_IDS) if (S.ch[id]?.t == null) delete S.ch[id];
+  queue([...PICK_IDS, ...FAMOUS_IDS, ...LOL_IDS, ...VT_EXTRA]);
   for (const [id, c] of Object.entries(S.ch)) c.kr = isKorean(id, c);
   try {
     queue(JSON.parse(fs.readFileSync(path.join(__dirname, 'seed-ids.json'), 'utf8')));
@@ -423,7 +429,10 @@ const PACK_TOPICS = {
   knowledge: /Knowledge|Technology|Society|Politics|Business|Military|Religion|Science|Education/i,
   entertain: /Entertainment|Film|Humour|Television|Performing_arts/i,
 };
+const PICK_PACK = Object.fromEntries(Object.entries(EXTRA_HANDLES.pick || {}).map(([h, p]) => [h.toLowerCase(), p]));
 function packOf(id, c) {
+  const picked = PICK_IDS.has(id) && PICK_PACK[c.h.replace(/^@/, '').toLowerCase()];
+  if (PACKS.includes(picked)) return picked;
   if (LOL_IDS.has(id)) return 'lol';
   if (isVtuber(id, c)) return 'vtuber';
   const score = Object.fromEntries(Object.keys(PACK_TOPICS).map((k) => [k, 0]));
@@ -453,7 +462,7 @@ function build() {
   const list = Object.entries(S.ch)
     .filter(([, c]) => c.kr)
     .sort((a, b) => b[1].s - a[1].s || b[1].v - a[1].v)
-    .filter(([id, c]) => isVtuber(id, c) || LOL_IDS.has(id) || FAMOUS_IDS.has(id) || general++ < TOP_N);
+    .filter(([id, c]) => isVtuber(id, c) || PICK_IDS.has(id) || LOL_IDS.has(id) || FAMOUS_IDS.has(id) || general++ < TOP_N);
   const n = list.length;
   const cut = TIERS.map((t) => Math.max(1, Math.round(n * t.share)));
   const tierAt = (i) => TIERS[cut.findIndex((c) => i < c)].key;
