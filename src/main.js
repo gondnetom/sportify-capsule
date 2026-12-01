@@ -178,6 +178,7 @@ function unlockPack(key) {
   S.packs.push(key);
   S.pack = key;
   save();
+  sfx.playUnlock();
 }
 
 function drawCard(rates = RATES, allowed = null) {
@@ -227,6 +228,7 @@ function pullTen() {
     if (!confirm('150₩으로 10연을 해금할까요?')) return;
     S.pt -= 150;
     S.ten = true;
+    sfx.playUnlock();
   }
   const results = [];
   for (let i = 0; i < 10; i++) {

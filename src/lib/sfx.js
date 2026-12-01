@@ -138,6 +138,18 @@ const REVEAL = {
   LR: [['reveal_ur', { gain: 1.8, rate: 0.75 }], ['reveal_lr', { delay: 40 }], ['glow', { rate: 1.2 }], ['reveal_sr', { gain: 2.6, delay: 240 }]],
 };
 
+/** 잠긴 머신·10연 해금: 자물쇠가 딸깍 풀리고 반짝 */
+export function playUnlock() {
+  const go = () => {
+    play('pop', { rate: 1.35, gain: 1.1 });
+    play('reveal_r', { delay: 70 });
+    play('glow', { rate: 1.15, delay: 90 });
+  };
+  // confirm/alert 창이 닫힌 직후 iOS 는 컨텍스트가 잠깐 멈춰 있다
+  if (ctx && !muted && ctx.state !== 'running') ctx.resume().then(go, () => {});
+  else go();
+}
+
 export function playReveal(rank) {
   for (const [n, o] of REVEAL[rank] || REVEAL.N) play(n, o);
 }

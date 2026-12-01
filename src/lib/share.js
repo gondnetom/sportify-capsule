@@ -179,28 +179,6 @@ function drawAcrylic(g) {
   g.restore();
 }
 
-function drawRing(g) {
-  const s = TAB_S * 0.46;
-  const bw = 3.2 * PX;
-  const cx = TAB.x + TAB_S / 2;
-  const cy = TAB.y - TAB_S * 0.08 + s / 2;
-  const r = s / 2 - bw / 2;
-  const gr = g.createLinearGradient(cx - r, cy - r, cx + r * 0.6, cy + r);
-  gr.addColorStop(0, '#f4f6f8');
-  gr.addColorStop(0.45, '#c9ced6');
-  gr.addColorStop(1, '#7b848f');
-  g.save();
-  g.shadowColor = '#0006';
-  g.shadowBlur = 4 * PX;
-  g.shadowOffsetY = 2 * PX;
-  g.strokeStyle = gr;
-  g.lineWidth = bw;
-  g.beginPath();
-  g.arc(cx, cy, r, 0, Math.PI * 2);
-  g.stroke();
-  g.restore();
-}
-
 /** holo.css 의 카드 면을 그대로 옮긴다 */
 function drawCard(g, ch, icon) {
   const rank = ch.rank;
@@ -397,7 +375,6 @@ async function renderKeyring(ch) {
   const fg = flat.getContext('2d');
   drawAcrylic(fg);
   drawCard(fg, ch, icon);
-  drawRing(fg);
 
   // 기울인 키링을 회전 전 좌표계에서 먼저 만든다
   const PW = 1000;
