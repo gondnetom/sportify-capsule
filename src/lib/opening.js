@@ -258,6 +258,7 @@ export function runOpening({ overlay, body, fxLayer, fx, pack, results, cardHtml
     const k = r.card.rank;
     const lv = rankIdx(k);
     const Jc = JUICE[k];
+    el.classList.add('cur');
 
     if (lv >= 2) {
       el.classList.add('glow');
@@ -276,7 +277,7 @@ export function runOpening({ overlay, body, fxLayer, fx, pack, results, cardHtml
       await wait(Jc.text);
     }
 
-    el.classList.remove('glow');
+    el.classList.remove('glow', 'cur');
     el.classList.add('flipped');
     sound('flip');
     await wait(180);

@@ -47,6 +47,16 @@ body.lock {
   overflow: hidden;
 }
 
+/* 오버레이가 화면을 덮는 동안 뒤 페이지는 그리지도 움직이지도 않는다 */
+body.lock > :is(.bg, header, main, .finder, footer) {
+  visibility: hidden;
+}
+
+body.lock .pk-home :is(.pk, .pk *),
+.pk-home.is-off :is(.pk, .pk *) {
+  animation-play-state: paused !important;
+}
+
 button {
   font: inherit;
   color: inherit;

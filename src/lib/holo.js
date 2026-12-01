@@ -2,7 +2,17 @@ export function bindHolo(el) {
   if (!el || el.dataset.holoBound) return;
   el.dataset.holoBound = '1';
 
+  let frame = 0;
+  let next = null;
+  const flush = () => {
+    frame = 0;
+    if (next) apply(...next);
+  };
   const set = (x, y, active) => {
+    next = [x, y, active];
+    if (!frame) frame = requestAnimationFrame(flush);
+  };
+  const apply = (x, y, active) => {
     const r = el.getBoundingClientRect();
     const px = Math.min(1, Math.max(0, (x - r.left) / r.width));
     const py = Math.min(1, Math.max(0, (y - r.top) / r.height));

@@ -628,8 +628,9 @@ $('snd-tog').onclick = () => {
   sfx.setMuted(!S.snd);
   save();
 };
-addEventListener('pointerdown', sfx.unlock, { capture: true, passive: true });
-addEventListener('keydown', sfx.unlock, { capture: true });
+for (const type of ['pointerdown', 'touchend', 'click', 'keydown']) {
+  addEventListener(type, sfx.unlock, { capture: true, passive: true });
+}
 document.addEventListener(
   'click',
   (e) => {
@@ -698,6 +699,8 @@ document.addEventListener('keydown', (e) => {
   if (opening) opening.skip();
   else closeOverlay();
 });
+
+new IntersectionObserver(([e]) => $('pack').classList.toggle('is-off', !e.isIntersecting), { threshold: 0.01 }).observe($('pack'));
 
 paintPacks();
 paintOdds();

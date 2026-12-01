@@ -443,18 +443,22 @@
 .cback::after {
   content: '';
   position: absolute;
-  inset: 0;
-  background: linear-gradient(115deg, #fff0 35%, #ffffff30 50%, #fff0 65%);
-  background-size: 250% 250%;
+  top: 0;
+  left: 0;
+  width: 250%;
+  height: 100%;
+  background: linear-gradient(115deg, #fff0 42%, #ffffff30 50%, #fff0 58%);
+  translate: -100% 0;
+}
+
+/* 지금 공개 중인 카드 한 장만 빛이 지나간다 (transform 전용이라 다시 그리지 않음) */
+.op-card.cur .cback::after {
   animation: cb-sweep 2.4s ease-in-out infinite;
 }
 
 @keyframes cb-sweep {
-  from {
-    background-position: 100% 100%;
-  }
   to {
-    background-position: 0% 0%;
+    translate: 0 0;
   }
 }
 

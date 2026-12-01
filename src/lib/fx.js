@@ -87,7 +87,7 @@ export class FxCanvas {
   }
 
   resize() {
-    const dpr = Math.min(2, devicePixelRatio || 1);
+    const dpr = Math.min(1.5, devicePixelRatio || 1);
     this.w = innerWidth;
     this.h = innerHeight;
     this.c.width = Math.round(this.w * dpr);

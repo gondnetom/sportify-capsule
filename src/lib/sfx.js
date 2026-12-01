@@ -13,6 +13,7 @@ const ext = (() => {
 let ctx = null;
 let master = null;
 let muted = false;
+let stale = false;
 let loading = null;
 let raw = null;
 const buffers = {};
@@ -58,15 +59,43 @@ function load() {
   return loading;
 }
 
-/** 브라우저 자동재생 정책: 첫 사용자 입력에서 오디오를 깨우고 파일을 받는다. */
+/**
+ * 브라우저 자동재생 정책: 사용자 입력에서 오디오를 깨운다.
+ * iOS는 앱 전환 뒤 컨텍스트가 interrupted 이거나 running 인데도 무음이 되므로,
+ * 백그라운드에 다녀오면 다음 입력에서 컨텍스트를 새로 만든다. 디코딩된 버퍼는 재사용된다.
+ */
 export function unlock() {
+  if (stale && ctx) {
+    stale = false;
+    voices.clear();
+    ctx.close().catch(() => {});
+    ctx = null;
+  }
   if (!ensure()) return;
-  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+  if (ctx.state !== 'running') ctx.resume().catch(() => {});
   load();
 }
 
+document.addEventListener('visibilitychange', () => {
+  if (!ctx) return;
+  if (document.hidden) {
+    stopAll(0.02);
+    ctx.suspend().catch(() => {});
+    stale = true;
+  } else {
+    ctx.resume().catch(() => {});
+  }
+});
+addEventListener('pagehide', () => {
+  if (ctx) stale = true;
+});
+
 export function play(name, { rate = 1, gain = 1, delay = 0 } = {}) {
-  if (muted || !ctx || ctx.state !== 'running') return;
+  if (muted || !ctx) return;
+  if (ctx.state !== 'running') {
+    ctx.resume().catch(() => {});
+    return;
+  }
   const buf = buffers[name];
   if (!buf) return;
   const src = ctx.createBufferSource();
