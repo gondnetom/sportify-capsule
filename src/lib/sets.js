@@ -784,6 +784,12 @@ export const SETS = [
     ],
   },
   {
+    id: 'chimcheoldan',
+    title: '침철단',
+    genre: 'entertain',
+    members: [m('chimchakman_official', '침착맨'), m('kimjinbae', '철면수심'), m('1983dk', '김단군')],
+  },
+  {
     id: 'fagimchi',
     title: '파김치갱',
     genre: 'entertain',
