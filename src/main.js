@@ -242,25 +242,24 @@ function pullTen() {
   if (results.length) startOpening(results, 'ten');
 }
 
-function pullGuaranteed(minKey, cost, again = false) {
+function pullGuaranteed(rankKey, cost, again = false) {
   if (!canPull()) return;
   if (S.pt < cost) {
-    alert(`${minKey} 확정 뽑기에 ${cost}p가 필요해요. (${cost - S.pt}p 부족)`);
+    alert(`${rankKey} 확정 뽑기에 ${cost}p가 필요해요. (${cost - S.pt}p 부족)`);
     return;
   }
-  const idx = RANK_KEYS.indexOf(minKey);
-  const allowed = new Set(RANK_KEYS.slice(0, idx + 1));
-  const rates = Object.fromEntries(RANK_KEYS.map((k) => [k, allowed.has(k) ? RATES[k] : 0]));
+  const allowed = new Set([rankKey]);
+  const rates = Object.fromEntries(RANK_KEYS.map((k) => [k, k === rankKey ? 1 : 0]));
   S.pt -= cost;
   const r = drawCard(rates, allowed);
   if (!r) {
     S.pt += cost;
     save();
-    alert(`이 머신에는 아직 안 모은 ${idx === 0 ? minKey : `${minKey} 이상`} 유튜버가 없어요.`);
+    alert(`이 머신에는 아직 안 모은 ${rankKey} 유튜버가 없어요.`);
     return;
   }
   save();
-  startOpening([r], 'one', again, { minKey, cost });
+  startOpening([r], 'one', again, { rankKey, cost });
 }
 
 function openOverlay() {
@@ -417,9 +416,9 @@ function renderActions(results, kind, guar = null) {
     if (kind === 'detail') {
       tail = `<button type="button" class="wide" data-act="close">${btnHtml(ICON.close, '닫기')}</button>`;
     } else if (guar && S.pt >= guar.cost) {
-      tail = `<button type="button" class="primary wide" data-act="again-guar">${btnHtml(ICON.again, `${guar.minKey} 확정 한번 더 · ${guar.cost}p`)}</button>`;
+      tail = `<button type="button" class="primary wide" data-act="again-guar">${btnHtml(ICON.again, `${guar.rankKey} 확정 한번 더 · ${guar.cost}p`)}</button>`;
     } else if (guar) {
-      tail = `<button type="button" class="wide" disabled>${guar.minKey} 확정 · ${guar.cost - S.pt}p 부족</button>`;
+      tail = `<button type="button" class="wide" disabled>${guar.rankKey} 확정 · ${guar.cost - S.pt}p 부족</button>`;
     }
     box.innerHTML = `
       <p class="op-note">${note}</p>
@@ -432,7 +431,7 @@ function renderActions(results, kind, guar = null) {
     const act = btn.dataset.act;
     closeOverlay();
     if (act === 'again-one') pullOne(true);
-    else if (act === 'again-guar') pullGuaranteed(guar.minKey, guar.cost, true);
+    else if (act === 'again-guar') pullGuaranteed(guar.rankKey, guar.cost, true);
     else if (act === 'again-ten') pullTen();
   };
 }
