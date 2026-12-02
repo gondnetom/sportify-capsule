@@ -38,12 +38,13 @@ export function shake(el, [x, y, ms]) {
   el.animate(frames, { duration: ms, easing: 'linear' });
 }
 
-export function flash(host, strong) {
+/** amount: 섬광 세기(0~1). 화면을 덮는 물체가 작을수록 같은 섬광도 눈부시게 느껴진다 */
+export function flash(host, strong, amount = 1) {
   if (!host) return;
   const d = document.createElement('div');
   d.className = 'op-flash';
   host.appendChild(d);
-  const kf = strong
+  const base = strong
     ? [
         { background: '#fff', opacity: 1 },
         { background: '#000', opacity: 0.5, offset: 0.14 },
@@ -56,6 +57,7 @@ export function flash(host, strong) {
         { background: '#fff', opacity: 0.5 },
         { background: '#fff', opacity: 0 },
       ];
+  const kf = base.map((f) => ({ ...f, opacity: f.opacity * amount }));
   d.animate(kf, { duration: strong ? 460 : 220, easing: 'linear' }).finished.then(
     () => d.remove(),
     () => d.remove(),

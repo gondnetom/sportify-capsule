@@ -90,7 +90,7 @@ function paintChrome() {
   $('hud-z').textContent = uniqueOwned().toLocaleString('ko-KR');
   $('pull-ren').disabled = !S.ten && S.pt < 150;
   $('pull-ren').innerHTML = S.ten ? '10연 뽑기' : '10연<small>150p 해금</small>';
-  $('pull-ssr').disabled = S.pt < 5000;
+  $('pull-ssr').disabled = S.pt < 1000;
   $('pull-ur').disabled = S.pt < 10000;
   const mode = FX_MODES.find((m) => m.key === S.fx);
   $('fx-tog').innerHTML = `연출: <b>${mode.label}</b> ▸`;
@@ -831,7 +831,7 @@ $('packs').addEventListener('click', (e) => {
 $('pull1').onclick = () => pullOne();
 $('pack').onclick = () => pullOne();
 $('pull-ren').onclick = () => pullTen();
-$('pull-ssr').onclick = () => pullGuaranteed('SSR', 5000);
+$('pull-ssr').onclick = () => pullGuaranteed('SSR', 1000);
 $('pull-ur').onclick = () => pullGuaranteed('UR', 10000);
 $('ov-close').onclick = () => !opening && closeOverlay();
 $('op-skip').onclick = () => opening?.skip();

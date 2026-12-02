@@ -372,7 +372,7 @@ export function runCapsule({ overlay, body, fxLayer, fx, m3d, stage, results, ca
     sound('pop', { gain: 1.3 });
     clearAuras();
     if (live()) {
-      flash(overlay, top >= 3);
+      flash(overlay, top >= 3, 0.25);
       shake(body, JUICE[best].shake);
       vibrate(JUICE[best].vib);
       for (const c of caps) {
