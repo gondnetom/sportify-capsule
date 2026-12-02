@@ -5,6 +5,7 @@ import {
   FOIL,
   hydrateChannels,
   groupByRank,
+  drawFrom,
   formatSubs,
   avatarUrl,
   channelUrl,
@@ -15,6 +16,7 @@ import { packMarkup } from './lib/pack.js';
 import { FxCanvas, RANK_COLOR, rankIdx } from './lib/fx.js';
 import { runOpening } from './lib/opening.js';
 import { runCapsule } from './lib/capsule-opening.js';
+import { runBulk } from './lib/bulk-opening.js';
 import { Machine3D, webglOK } from './lib/machine3d.js';
 import * as sfx from './lib/sfx.js';
 import { prepareShare, shareKeyring } from './lib/share.js';
@@ -71,6 +73,8 @@ const currentPack = () => PACKS.find((p) => p.key === S.pack) || PACKS[0];
 const ownedCount = (list) => list.filter((c) => S.owned[c.id]).length;
 const uniqueOwned = () => ownedCount(CH);
 const overlayOpen = () => !$('overlay').hidden;
+/** 전부 모으면 S.dup: 이후로는 가진 카드도 다시 나온다(복원추출) */
+const packDone = () => !S.dup && ownedCount(POOLS[S.pack]) >= POOLS[S.pack].length;
 
 function save() {
   grantNewAch();
@@ -88,9 +92,9 @@ function paintChrome() {
   $('hud-pt').textContent = S.pt.toLocaleString('ko-KR');
   $('hud-z').textContent = uniqueOwned().toLocaleString('ko-KR');
   $('pull-ren').disabled = !S.ten && S.pt < 150;
-  $('pull-ren').innerHTML = S.ten ? '10연 뽑기' : '10연<small>150p 해금</small>';
-  $('pull-sr').disabled = S.pt < 500;
-  $('pull-ssr').disabled = S.pt < 1000;
+  $('pull-ren').innerHTML = S.ten ? '10연속 뽑기' : '10연속<small>150p 해금</small>';
+  $('pull-50').disabled = S.pt < 1000;
+  $('pull-500').disabled = S.pt < 10000;
   const mode = FX_MODES.find((m) => m.key === S.fx);
   $('fx-tog').innerHTML = `연출: <b>${mode.label}</b> ▸`;
   $('snd-tog').innerHTML = `소리: <b>${S.snd ? '켜짐' : '꺼짐'}</b>`;
@@ -102,7 +106,7 @@ function paintPacks() {
     const has = S.packs.includes(p.key);
     const pool = POOLS[p.key];
     const left = pool.length - ownedCount(pool);
-    const sub = !has ? `🔒${p.cost}p` : `남은 ${left.toLocaleString('ko-KR')}명`;
+    const sub = !has ? `🔒${p.cost}p` : left ? `남은 ${left.toLocaleString('ko-KR')}명` : '✓ 완료';
     return `<button type="button" class="pack ${S.pack === p.key ? 'on' : ''} ${has ? '' : 'locked'}" data-pack="${p.key}"><span>${p.name}</span><small>${sub}</small></button>`;
   }).join('');
   const box = $('packs');
@@ -114,7 +118,6 @@ function paintPacks() {
 
 function paintOdds() {
   const pack = currentPack();
-  $('odds').textContent = CH.length ? `배출률  ${RANK_KEYS.map((k) => `${k} ${RATES[k]}%`).join(' ／ ')}` : '';
   if (homePackKey !== pack.key) {
     homePackKey = pack.key;
     $('pack').style.setProperty('--amb', pack.color);
@@ -183,35 +186,13 @@ function unlockPack(key) {
   sfx.playUnlock();
 }
 
-function ranksAtLeast(rankKey) {
-  const min = rankIdx(rankKey);
-  const groups = GROUPS[S.pack] || {};
-  return RANK_KEYS.filter((k) => rankIdx(k) >= min && (groups[k] || []).length);
-}
-
-function rollRank(rates, allowed = null) {
-  const groups = GROUPS[S.pack] || {};
-  const keys = RANK_KEYS.filter((k) => (rates[k] || 0) > 0 && (groups[k] || []).length && (!allowed || allowed.has(k)));
-  let total = 0;
-  for (const k of keys) total += rates[k];
-  if (!total) return null;
-  let x = Math.random() * total;
-  for (const k of keys) {
-    x -= rates[k];
-    if (x < 0) return k;
-  }
-  return keys[keys.length - 1];
-}
-
 function drawCard(rates = RATES, allowed = null) {
-  const rank = rollRank(rates, allowed);
-  const pool = (rank && (GROUPS[S.pack] || {})[rank]) || [];
-  const card = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+  const card = drawFrom(GROUPS[S.pack], rates, RANK_KEYS, Math.random, (c) => (S.dup || !S.owned[c.id]) && (!allowed || allowed.has(c.rank)));
   if (!card) return null;
   const isNew = !S.owned[card.id];
   S.owned[card.id] = (S.owned[card.id] || 0) + 1;
   S.pulls += 1;
-  const gain = (PT_MAP[card.rank] || 2) * (isNew ? 1 : 1.5);
+  const gain = PT_MAP[card.rank] || 2;
   S.pt += gain;
   if (!S.best || rankIdx(card.rank) > rankIdx(S.best)) S.best = card.rank;
   S.hist.unshift({ id: card.id, t: Date.now(), rank: card.rank, neu: isNew });
@@ -230,19 +211,26 @@ function canPull() {
 function pullOne(again = false) {
   if (!canPull()) return;
   const r = drawCard();
-  if (!r) return;
+  if (!r) {
+    alert(`「${currentPack().name}」머신의 유튜버를 모두 모았어요! 다른 머신을 골라 보세요.`);
+    return;
+  }
   save();
   startOpening([r], 'one', again);
 }
 
-function pullTen() {
+function pullTen(again = false) {
   if (!canPull()) return;
+  if (packDone()) {
+    alert(`「${currentPack().name}」머신의 유튜버를 모두 모았어요! 다른 머신을 골라 보세요.`);
+    return;
+  }
   if (!S.ten) {
     if (S.pt < 150) {
-      alert('10연 해금에 150p가 필요합니다.');
+      alert('10연속 해금에 150p가 필요합니다.');
       return;
     }
-    if (!confirm('150p로 10연을 해금할까요?')) return;
+    if (!confirm('150p로 10연속을 해금할까요?')) return;
     S.pt -= 150;
     S.ten = true;
     sfx.playUnlock();
@@ -253,29 +241,37 @@ function pullTen() {
     if (r) results.push(r);
   }
   save();
-  if (results.length) startOpening(results, 'ten');
+  if (results.length) startOpening(results, 'ten', again);
 }
 
-function pullGuaranteed(rankKey, cost, again = false) {
+function pullBulk(count, cost, again = false) {
   if (!canPull()) return;
   if (S.pt < cost) {
-    alert(`${rankKey} 확정 뽑기에 ${cost}p가 필요해요. (${cost - S.pt}p 부족)`);
+    alert(`${count}연속에 ${cost.toLocaleString('ko-KR')}p가 필요해요. (${(cost - S.pt).toLocaleString('ko-KR')}p 부족)`);
     return;
   }
-  const allowed = new Set(ranksAtLeast(rankKey));
-  if (!allowed.size) {
-    alert(`해당 장르에는 ${rankKey} 이상의 키링이 없습니다.`);
+  const pool = POOLS[S.pack];
+  const left = S.dup ? count : pool.length - ownedCount(pool);
+  if (!left) {
+    alert(`「${currentPack().name}」머신의 유튜버를 모두 모았어요! 다른 머신을 골라 보세요.`);
     return;
   }
+  const n = Math.min(count, left);
+  if (n < count && !confirm(`이 머신에 남은 유튜버가 ${n.toLocaleString('ko-KR')}명이에요. ${cost.toLocaleString('ko-KR')}p로 남은 유튜버를 모두 뽑을까요?`)) return;
   S.pt -= cost;
-  const r = drawCard(RATES, allowed);
-  if (!r) {
+  const results = [];
+  for (let i = 0; i < n; i++) {
+    const r = drawCard();
+    if (!r) break;
+    results.push(r);
+  }
+  if (!results.length) {
     S.pt += cost;
     save();
     return;
   }
   save();
-  startOpening([r], 'one', again, { rankKey, cost });
+  startOpening(results, 'bulk', again, { count, cost });
 }
 
 function openOverlay() {
@@ -283,7 +279,7 @@ function openOverlay() {
   document.body.classList.add('lock');
 }
 
-function startOpening(results, kind, again = false, guar = null) {
+function startOpening(results, kind, again = false, meta = null) {
   openOverlay();
   const ov = $('overlay');
   ov.classList.add('opening');
@@ -297,10 +293,19 @@ function startOpening(results, kind, again = false, guar = null) {
     onFinish: () => {
       ov.classList.remove('opening');
       opening = null;
-      renderActions(results, kind, guar);
+      renderActions(results, kind, meta);
       flushAchToast();
     },
   };
+  if (kind === 'bulk') {
+    if (m3d) {
+      $('op-stage').hidden = false;
+      m3d.setVisible(true);
+    } else $('op-stage').hidden = true;
+    opening = runBulk({ ...common, m3d, stage: $('op-stage'), count: meta.count, again });
+    if (S.fx === 'skip') opening.skip();
+    return;
+  }
   if (m3d) {
     $('op-stage').hidden = false;
     m3d.setVisible(true);
@@ -309,6 +314,7 @@ function startOpening(results, kind, again = false, guar = null) {
       m3d,
       stage: $('op-stage'),
       cinematic: kind === 'one' && !again,
+      again,
       holdAt: (k) => S.fx === 'all' || (S.fx === 'sr' && rankIdx(k) >= rankIdx('SR')),
     });
     if (S.fx === 'skip') opening.skip();
@@ -407,35 +413,42 @@ function focusResult(scene, r) {
   };
 }
 
-function renderActions(results, kind, guar = null) {
+function renderActions(results, kind, meta = null) {
   const box = $('ov-body').querySelector('.op-actions');
   if (!box) return;
   const scene = $('ov-body').querySelector('.op-scene');
   const gain = results.reduce((s, r) => s + r.gain, 0);
-  if (kind === 'ten') {
+  if (kind === 'ten' || kind === 'bulk') {
     const newN = results.filter((r) => r.isNew).length;
+    const title =
+      kind === 'ten'
+        ? `10연속 결과 · NEW ${newN}개 · +${gain}p`
+        : `${meta.count}연속 ${results.length.toLocaleString('ko-KR')}장 · NEW ${newN} · -${meta.cost.toLocaleString('ko-KR')}p · +${gain}p`;
+    const again =
+      kind === 'ten'
+        ? `<button type="button" class="primary wide" data-act="again-ten">${btnHtml(ICON.again, '10연속 한번 더')}</button>`
+        : S.pt >= meta.cost
+          ? `<button type="button" class="primary wide" data-act="again-bulk">${btnHtml(ICON.again, `${meta.count}연속 한번 더 · ${meta.cost.toLocaleString('ko-KR')}p`)}</button>`
+          : `<button type="button" class="wide" disabled>${meta.count}연속 · ${(meta.cost - S.pt).toLocaleString('ko-KR')}p 부족</button>`;
     box.innerHTML = `
-      <p class="op-note">10연 결과 · NEW ${newN}개 · +${gain}p</p>
-      <div class="actions"><button type="button" class="primary wide" data-act="again-ten">${btnHtml(ICON.again, '10연 한번 더')}</button></div>`;
-    const grid = scene.querySelector('.op-grid');
+      <p class="op-note">${title}</p>
+      <div class="actions">${again}</div>`;
+    const grid = scene.querySelector('.op-grid, .bulk-grid');
     if (grid) {
       grid.onclick = (e) => {
-        const cell = e.target.closest('.cell');
-        if (cell) focusResult(scene, results[[...grid.children].indexOf(cell)]);
+        const cell = e.target.closest('.cell, .bulk-cell');
+        if (!cell) return;
+        const i = cell.dataset.i != null ? Number(cell.dataset.i) : [...grid.children].indexOf(cell);
+        focusResult(scene, results[i]);
       };
     }
   } else {
     const { card, isNew } = results[0];
     const note = kind === 'detail' ? `보유 ×${S.owned[card.id] || 0}` : `${isNew ? 'NEW · ' : ''}+${gain}p`;
-    const againOne = `<button type="button" class="primary wide" data-act="again-one">${btnHtml(ICON.again, '한번 더')}</button>`;
-    let tail = againOne;
-    if (kind === 'detail') {
-      tail = `<button type="button" class="wide" data-act="close">${btnHtml(ICON.close, '닫기')}</button>`;
-    } else if (guar && S.pt >= guar.cost) {
-      tail = `<button type="button" class="primary wide" data-act="again-guar">${btnHtml(ICON.again, `${guar.rankKey} 확정 한번 더 · ${guar.cost}p`)}</button>`;
-    } else if (guar) {
-      tail = `<button type="button" class="wide" disabled>${guar.rankKey} 확정 · ${guar.cost - S.pt}p 부족</button>`;
-    }
+    const tail =
+      kind === 'detail'
+        ? `<button type="button" class="wide" data-act="close">${btnHtml(ICON.close, '닫기')}</button>`
+        : `<button type="button" class="primary wide" data-act="again-one">${btnHtml(ICON.again, '한번 더')}</button>`;
     box.innerHTML = `
       <p class="op-note">${note}</p>
       <div class="actions">${tail}</div>`;
@@ -447,8 +460,8 @@ function renderActions(results, kind, guar = null) {
     const act = btn.dataset.act;
     closeOverlay();
     if (act === 'again-one') pullOne(true);
-    else if (act === 'again-guar') pullGuaranteed(guar.rankKey, guar.cost, true);
-    else if (act === 'again-ten') pullTen();
+    else if (act === 'again-ten') pullTen(true);
+    else if (act === 'again-bulk') pullBulk(meta.count, meta.cost, true);
   };
 }
 
@@ -628,32 +641,31 @@ const goalAch = (id, title, desc, have, goal, reward) => ({
   reward,
 });
 
+/** 보상은 모두 100p 단위, 최소 100p */
+const hundreds = (p) => Math.max(100, Math.round(p / 100) * 100);
+
 /** 모아야 하는 인원수에 따른 보상. 인원이 늘수록 가파르게 오른다 */
 function countReward(goal) {
-  if (goal <= 1) return 40;
-  if (goal <= 10) return 60;
-  if (goal <= 25) return 80;
-  if (goal <= 100) return 150;
-  if (goal <= 300) return 300;
-  if (goal <= 1000) return 700;
-  if (goal <= 2500) return 1400;
-  if (goal <= 5000) return 2800;
-  if (goal <= 8000) return 5000;
-  return 8000;
+  if (goal <= 300) return 100;
+  if (goal <= 1000) return 200;
+  if (goal <= 2500) return 500;
+  if (goal <= 5000) return 900;
+  if (goal <= 8000) return 1700;
+  return 2700;
 }
 
 /** 같은 인원이어도 높은 랭크일수록 보상이 크다 */
 function rankReward(rank, goal, total) {
   const tier = { N: 1, R: 2, SR: 3, SSR: 5, UR: 8, LR: 12 }[rank] || 1;
   const ratio = total ? goal / total : 1;
-  const base = goal <= 1 ? 40 : ratio <= 0.26 ? 100 : ratio <= 0.51 ? 220 : 500;
-  return base * tier;
+  const base = goal <= 1 ? 13 : ratio <= 0.26 ? 33 : ratio <= 0.51 ? 73 : 167;
+  return hundreds(base * tier);
 }
 
 /** 지명해서 모으는 세트. 높은 랭크 멤버가 많을수록 보상이 크다 */
 function setReward(members) {
-  const pay = { N: 105, R: 210, SR: 370, SSR: 630, UR: 1050, LR: 1680 };
-  return 525 + members.reduce((sum, c) => sum + (pay[c.rank] || 105), 0);
+  const pay = { N: 35, R: 70, SR: 123, SSR: 210, UR: 350, LR: 560 };
+  return hundreds(175 + members.reduce((sum, c) => sum + (pay[c.rank] || 35), 0));
 }
 
 function achGroups() {
@@ -668,18 +680,18 @@ function achGroups() {
     [8000, '인간 데이터베이스', '도감 8,000명'],
   ];
   const base = [
-    goalAch('pull-10', '첫 발걸음', '10회 뽑기', S.pulls, 10, 40),
+    goalAch('ten', '연차 해금', '10연속 해금', S.ten ? 1 : 0, 1, 100),
+    goalAch('genres', '장르 마스터', '장르 머신 전부 해금', packs.filter((p) => S.packs.includes(p.key)).length, packs.length, 100),
+    goalAch('pull-10', '첫 발걸음', '10회 뽑기', S.pulls, 10, 100),
     goalAch('pull-50', '가챠 중독', '50회 뽑기', S.pulls, 50, 100),
-    goalAch('pull-300', '가챠 폐인', '300회 뽑기', S.pulls, 300, 300),
-    goalAch('pull-1000', '가챠 헌터', '1,000회 뽑기', S.pulls, 1000, 800),
-    goalAch('pull-3000', '가챠 전설', '3,000회 뽑기', S.pulls, 3000, 2000),
-    goalAch('pull-10000', '가챠 신화', '10,000회 뽑기', S.pulls, 10000, 5000),
+    goalAch('pull-300', '가챠 폐인', '300회 뽑기', S.pulls, 300, 100),
+    goalAch('pull-1000', '가챠 헌터', '1,000회 뽑기', S.pulls, 1000, 300),
+    goalAch('pull-3000', '가챠 전설', '3,000회 뽑기', S.pulls, 3000, 700),
+    goalAch('pull-10000', '가챠 신화', '10,000회 뽑기', S.pulls, 10000, 1700),
     ...dex
       .filter(([n]) => n < CH.length)
       .map(([n, title, desc]) => goalAch(`dex-${n}`, title, desc, all, n, countReward(n))),
-    goalAch('dex-all', '완전 정복', '명단에 있는 유튜버를 전부 모으기', all, CH.length, countReward(CH.length)),
-    goalAch('genres', '장르 마스터', '장르 머신 전부 해금', packs.filter((p) => S.packs.includes(p.key)).length, packs.length, 400),
-    goalAch('ten', '연차 해금', '10연 해금', S.ten ? 1 : 0, 1, 50),
+    goalAch('dex-all', '완전 정복', '명단에 있는 유튜버를 전부 모으기', all, CH.length, 10000000),
   ];
 
   const genre = packs.map((p) => {
@@ -692,7 +704,7 @@ function achGroups() {
       goalAch(`genre-${p.key}-half`, `${p.name} 마니아`, `${p.name} 절반 모으기`, own, Math.ceil(pool.length / 2), countReward(Math.ceil(pool.length / 2))),
       goalAch(`genre-${p.key}-all`, `${p.name} 정복`, `${p.name} 전부 모으기`, own, pool.length, countReward(pool.length)),
     ];
-    if (top.length) items.splice(1, 0, goalAch(`genre-${p.key}-ace`, `${p.name} 에이스`, `${p.name}에서 SSR 이상 1개`, ownedCount(top), 1, 150));
+    if (top.length) items.splice(1, 0, goalAch(`genre-${p.key}-ace`, `${p.name} 에이스`, `${p.name}에서 SSR 랭크 이상 1개`, ownedCount(top), 1, 100));
     return { title: p.name, color: p.color, own, total: pool.length, items: items.filter((a) => a.goal > 0) };
   });
 
@@ -700,16 +712,17 @@ function achGroups() {
     const pool = CH.filter((c) => c.rank === k);
     const own = ownedCount(pool);
     const name = RANK_TITLE[k] || k;
+    // 목표 수는 명단이 바뀌면 달라지므로 id 는 단계 이름으로 둔다 (예전 저장의 rank-LR-5 같은 id 는 legacyRankClaims 로 맞춘다)
     const steps = [
-      [`첫 ${k}`, `${k} 1개 획득`, 1],
-      [`${name} 수집가`, `${k} 25% 모으기`, Math.ceil(pool.length * 0.25)],
-      [`${name} 마스터`, `${k} 절반 모으기`, Math.ceil(pool.length / 2)],
-      [`${k} 컴플리트`, `${k} 전부 모으기`, pool.length],
+      ['first', `첫 ${k}`, `${k} 1개 획득`, 1],
+      ['quarter', `${name} 수집가`, `${k} 25% 모으기`, Math.ceil(pool.length * 0.25)],
+      ['half', `${name} 마스터`, `${k} 절반 모으기`, Math.ceil(pool.length / 2)],
+      ['all', `${k} 컴플리트`, `${k} 전부 모으기`, pool.length],
     ];
     const seen = new Set();
     const items = steps
-      .filter(([, , g]) => g > 0 && !seen.has(g) && seen.add(g))
-      .map(([t, d, g]) => goalAch(`rank-${k}-${g}`, t, d, own, g, rankReward(k, g, pool.length)));
+      .filter(([, , , g]) => g > 0 && !seen.has(g) && seen.add(g))
+      .map(([step, t, d, g]) => goalAch(`rank-${k}-${step}`, t, d, own, g, rankReward(k, g, pool.length)));
     return { title: k, color: RANK_UI[k] || '#555', foil: (FOIL[k] || FOIL.N).foil, own, total: pool.length, items };
   });
 
@@ -753,20 +766,41 @@ function flattenAch(g) {
   return [...g.base, ...g.genre.flatMap((x) => x.items), ...g.rank.flatMap((x) => x.items), ...g.sets.flatMap((x) => x.items)];
 }
 
+/**
+ * 예전 저장의 랭크 업적 id(rank-LR-5 처럼 목표 수)를 지금 단계 id(rank-LR-half)로 바꾼 집합.
+ * 목표 수가 지금 명단의 몇 % 인지로 단계를 가린다.
+ */
+function legacyRankClaims() {
+  const out = new Set();
+  const total = {};
+  for (const c of CH) total[c.rank] = (total[c.rank] || 0) + 1;
+  for (const id of Object.keys(S.claimed)) {
+    const m = /^rank-([A-Z]+)-(\d+)$/.exec(id);
+    if (!m || !total[m[1]]) continue;
+    const g = Number(m[2]);
+    const r = g / total[m[1]];
+    out.add(`rank-${m[1]}-${g === 1 ? 'first' : r <= 0.375 ? 'quarter' : r <= 0.75 ? 'half' : 'all'}`);
+  }
+  return out;
+}
+
 /** 아직 보상을 안 준 달성 업적에 포인트를 넣는다. 같은 업적은 한 번만 */
 function grantNewAch() {
   if (!CH.length) return 0;
   if (!S.claimed) S.claimed = {};
+  if (S.claimed['dex-all']) S.dup = 1;
   const g = achGroups();
+  const legacy = legacyRankClaims();
   const got = [];
   for (const a of flattenAch(g)) {
     if (!a.done || S.claimed[a.id]) continue;
     S.claimed[a.id] = 1;
-    got.push(a);
+    if (!legacy.has(a.id)) got.push(a);
   }
   if (!got.length) return 0;
   const gain = got.reduce((s, a) => s + a.reward, 0);
   S.pt += gain;
+  if (S.claimed['dex-all']) S.dup = 1;
   achQueue.push(...got);
   setTimeout(flushAchToast);
   return gain;
@@ -846,8 +880,8 @@ $('packs').addEventListener('click', (e) => {
 $('pull1').onclick = () => pullOne();
 $('pack').onclick = () => pullOne();
 $('pull-ren').onclick = () => pullTen();
-$('pull-sr').onclick = () => pullGuaranteed('SR', 500);
-$('pull-ssr').onclick = () => pullGuaranteed('SSR', 1000);
+$('pull-50').onclick = () => pullBulk(50, 1000);
+$('pull-500').onclick = () => pullBulk(500, 10000);
 $('ov-close').onclick = () => !opening && closeOverlay();
 $('op-skip').onclick = () => opening?.skip();
 $('fx-tog').onclick = () => {

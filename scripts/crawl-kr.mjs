@@ -5,7 +5,8 @@
  *   - 공개 구독 목록(subscriptions.list, 1 unit)
  *   - 추천 채널 섹션(channelSections.list, 1 unit)
  * 을 따라가며 채널을 발견하고(구독자 많은 채널을 먼저 확장), channels.list(50개당 1 unit)로 구독자를 확인한다.
- * 첫 실행엔 카테고리 키워드 검색(search.list, 100 units)으로 시드를 넓힌다.
+ * 첫 실행엔 카테고리 키워드 검색(search.list, 100 units)으로 시드를 넓히고,
+ * 실행할 때마다 그날의 국내 인기 동영상 차트(videos.list mostPopular, 카테고리별)에 오른 채널도 넣는다.
  *
  * 진행 상태는 scripts/.crawl/state.json 에 저장되어 쿼터가 끝나면 다음 날 이어서 실행된다.
  * 키는 .env 의 YT_API_KEY 에서만 읽고 요청 헤더로만 보낸다.
@@ -13,6 +14,8 @@
  *   npm run data:crawl                 # 기본 예산 9,000 units
  *   npm run data:crawl -- --budget=3000
  *   npm run data:crawl -- --build      # API 호출 없이 결과 파일만 다시 생성
+ *   npm run data:crawl -- --build --new-min=100000 --top=20000
+ *                                      # 지금 있는 채널은 두고 새 채널은 구독자 10만 이상만 추가
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -45,8 +48,8 @@ const PARALLEL = 6;
 const TIERS = [
   { key: 'LR', share: 0.001, rate: 0.5, pt: 150 },
   { key: 'UR', share: 0.005, rate: 1.5, pt: 50 },
-  { key: 'SSR', share: 0.03, rate: 5, pt: 20 },
-  { key: 'SR', share: 0.1, rate: 13, pt: 10 },
+  { key: 'SSR', share: 0.03, rate: 6, pt: 20 },
+  { key: 'SR', share: 0.1, rate: 12, pt: 10 },
   { key: 'R', share: 0.3, rate: 30, pt: 4 },
   { key: 'N', share: 1, rate: 50, pt: 2 },
 ];
@@ -64,7 +67,19 @@ const SEARCH_SEEDS = [
   '먹방', '게임', '브이로그', '뷰티', '요리', 'K-POP', '예능', '교육', '키즈', '동물',
   '스포츠', '자동차', 'IT 리뷰', '버튜버', '영화 리뷰', 'ASMR', '여행', '뉴스', '댄스', '운동',
   '주식', '코미디', '애니메이션', '웹드라마',
+  // 2차: 위 키워드로 안 닿던 분야
+  '웹예능', '방송국 공식', '드라마 클립', '연예인 유튜브', '개그맨', '배우 브이로그', '아이돌 개인 채널', '토크쇼',
+  '트로트', '발라드 커버', '노래 커버', '힙합', '인디 밴드', '피아노 연주', '보컬 레슨',
+  '게임 실황', '마인크래프트', '리그 오브 레전드', '배틀그라운드', '모바일 게임', '스타크래프트', '공포 게임',
+  '축구', '야구', '농구', '골프', '헬스', '다이어트', '격투기', '낚시', '캠핑',
+  '재테크', '부동산', '경제 뉴스', '시사', '역사', '과학', '공부', '영어 회화', '의사', '법률', '심리학',
+  '육아', '가족 브이로그', '커플', '자취', '직장인 브이로그', '대학생', '군대',
+  '패션', '메이크업', '인테리어', '살림', '반려견', '고양이', '자동차 리뷰', '스마트폰 리뷰',
+  '그림 그리기', '만들기', '장난감', '동요', '웹툰', '몰래카메라', '리액션', '미스터리', '썰',
 ];
+
+/** 국내 인기 동영상 차트를 볼 카테고리 (영화·자동차·음악·동물·스포츠·여행·게임·인물·코미디·엔터·뉴스·노하우·교육·과학) */
+const TRENDING_CATEGORIES = ['1', '2', '10', '15', '17', '19', '20', '22', '23', '24', '25', '26', '27', '28'];
 
 const VT_SEARCH_SEEDS = [
   '버튜버', '버츄얼 유튜버', '버츄얼 스트리머', '버튜버 노래', '버튜버 데뷔',
@@ -364,6 +379,32 @@ async function crawl() {
     ...VT_SEARCH_SEEDS.flatMap((q) => ['relevance', 'date'].map((order) => ({ q, order, key: `vt:${q}:${order}` }))),
     ...(VT_ONLY ? [] : SEARCH_SEEDS.map((q) => ({ q, order: 'viewCount', key: q }))),
   ];
+  // 국내 인기 동영상 차트(50개당 1 unit)에 오른 채널. 날마다 바뀌므로 날짜별로 한 번씩 본다
+  const today = new Date().toISOString().slice(0, 10);
+  for (const cat of VT_ONLY ? [] : TRENDING_CATEGORIES) {
+    const key = `trend:${cat}:${today}`;
+    if (S.searched[key]) continue;
+    let pageToken = '';
+    try {
+      for (let p = 0; p < 4; p++) {
+        const r = await yt('videos', {
+          part: 'snippet',
+          chart: 'mostPopular',
+          regionCode: 'KR',
+          videoCategoryId: cat,
+          maxResults: '50',
+          ...(pageToken && { pageToken }),
+        });
+        queue((r.items || []).map((it) => it.snippet?.channelId));
+        pageToken = r.nextPageToken;
+        if (!pageToken) break;
+      }
+    } catch (e) {
+      if (e instanceof QuotaError) throw e;
+    }
+    S.searched[key] = 1;
+  }
+  save();
   for (const q of args['no-search'] ? [] : WORLD_SEARCHES) {
     const key = `world:${q}`;
     if (S.searched[key]) continue;
@@ -456,13 +497,26 @@ const iconToken = (url) => {
   return m ? m[1] : url;
 };
 
+/** --new-min=N: 지금 결과 파일에 있는 채널은 그대로 두고, 새로 찾은 채널은 구독자 N 이상인 국내 채널만 넣는다 */
+const NEW_MIN = args['new-min'] ? Number(args['new-min']) : 0;
+function currentIds() {
+  try {
+    return new Set(JSON.parse(fs.readFileSync(OUT_FILE, 'utf8')).rows.map((r) => r[0]));
+  } catch {
+    return null;
+  }
+}
+
 function build() {
   for (const [id, c] of Object.entries(S.ch)) c.kr = isKorean(id, c);
+  const keep = NEW_MIN ? currentIds() : null;
+  const listed = (id) => PICK_IDS.has(id) || LOL_IDS.has(id) || FAMOUS_IDS.has(id);
   let general = 0;
   const list = Object.entries(S.ch)
     .filter(([, c]) => c.kr)
+    .filter(([id, c]) => !keep || keep.has(id) || listed(id) || (c.s >= NEW_MIN && (c.country === 'KR' || HANGUL.test(`${c.t} ${c.d}`))))
     .sort((a, b) => b[1].s - a[1].s || b[1].v - a[1].v)
-    .filter(([id, c]) => isVtuber(id, c) || PICK_IDS.has(id) || LOL_IDS.has(id) || FAMOUS_IDS.has(id) || general++ < TOP_N);
+    .filter(([id, c]) => isVtuber(id, c) || listed(id) || general++ < TOP_N);
   const n = list.length;
   const cut = TIERS.map((t) => Math.max(1, Math.round(n * t.share)));
   const tierAt = (i) => TIERS[cut.findIndex((c) => i < c)].key;

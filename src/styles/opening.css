@@ -693,3 +693,184 @@
     gap: 4px;
   }
 }
+
+/* 50연속·500연속: 캡슐 흐름 → 랭크순 5열 스크롤 격자 */
+.bulk-scene {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* 손잡이 고속 회전: 주변을 조여 어둡게 하고 손잡이가 달아오른다. --k 는 0→1 회전 진행도 */
+.spin-heat {
+  --k: 0;
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at var(--x) var(--y), #ffd27a70 0, #ff8a1e48 calc(8% + var(--k) * 10%), #ff5a0000 calc(18% + var(--k) * 16%)),
+    radial-gradient(circle at var(--x) var(--y), #0000 calc(26% - var(--k) * 6%), #000000e0 calc(62% - var(--k) * 12%));
+  opacity: calc(0.35 + var(--k) * 0.65);
+}
+
+.spin-heat.boom {
+  --k: 1;
+  background:
+    radial-gradient(circle at var(--x) var(--y), #fff 0, #ffe08a 14%, #ff8a1e 30%, #ff5a0000 52%),
+    radial-gradient(circle at var(--x) var(--y), #0000 20%, #000000d0 70%);
+}
+
+/* 50·500연속 손잡이 전용 아우라: 빛 고리 + 손잡이를 따라 도는 빛줄기. --k(0~1)로 세진다 */
+.spin-aura {
+  --k: 0;
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  top: 0;
+  width: calc(var(--r) * 2);
+  aspect-ratio: 1;
+  pointer-events: none;
+  opacity: calc(0.4 + var(--k) * 0.6);
+  filter: drop-shadow(0 0 6px #ff8a1e);
+  will-change: translate, rotate, scale, opacity;
+}
+
+.spin-aura::before,
+.spin-aura::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  scale: calc(0.75 + var(--k) * 0.45);
+}
+
+.spin-aura::before {
+  inset: -30%;
+  background: radial-gradient(closest-side, #0000 56%, #ffc23a 64%, #ff8a1e 70%, #ff6a0055 78%, #0000);
+  animation: spin-aura-pulse 0.7s ease-in-out infinite;
+}
+
+@keyframes spin-aura-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.spin-aura::after {
+  inset: -95%;
+  background: repeating-conic-gradient(#ffb020 0 3deg, #0000 3deg 15deg);
+  -webkit-mask: radial-gradient(closest-side, #0000 34%, #000 46%, #0000);
+  mask: radial-gradient(closest-side, #0000 34%, #000 46%, #0000);
+  opacity: calc(0.5 + var(--k) * 0.5);
+}
+
+.spin-aura[data-tier='xl']::before {
+  background: radial-gradient(closest-side, #0000 52%, #fff 64%, #0000),
+    conic-gradient(#ff7ab8, #ffe27a, #8ff0c2, #8fc6ff, #c9a2ff, #ff7ab8);
+  -webkit-mask: radial-gradient(closest-side, #0000 50%, #000 70%, #0000);
+  mask: radial-gradient(closest-side, #0000 50%, #000 70%, #0000);
+  animation-duration: 0.5s;
+}
+
+.spin-aura[data-tier='xl']::after {
+  background: repeating-conic-gradient(#ff7ab8 0 3deg, #0000 3deg 10deg, #8fc6ff 10deg 13deg, #0000 13deg 20deg, #ffe27a 20deg 23deg, #0000 23deg 30deg);
+}
+
+.bulk-count {
+  position: absolute;
+  pointer-events: none;
+  z-index: 4;
+  top: 4%;
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+}
+
+.bulk-count b {
+  display: block;
+  font: 800 64px/0.9 var(--num);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  color: #fff;
+  text-shadow: 0 10px 28px #000a;
+}
+
+.bulk-scene[data-tier='xl'] .bulk-count b {
+  font-size: 92px;
+}
+
+.bulk-count small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #fff9;
+}
+
+.bulk-grid {
+  --grid-card-w: 260px;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  align-content: start;
+  width: min(960px, 100%);
+  margin: 0 auto;
+  padding: 4px 0 40px;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.bulk-scene.is-settled .bulk-grid {
+  overflow-y: auto;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 36px), transparent);
+}
+
+.bulk-cell {
+  min-width: 0;
+  padding: 19% 5% 4%;
+}
+
+.bulk-scene.is-settled .bulk-cell {
+  cursor: pointer;
+}
+
+.bulk-cell .cell-inner {
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--card-ratio);
+  border-radius: 6.5% / 4.6%;
+}
+
+.bulk-cell .cell-inner:empty {
+  background: #ffffff0d;
+}
+
+.bulk-grid.is-wait .cell-inner {
+  opacity: 0;
+}
+
+.bulk-cell .holo-card {
+  --card-w: var(--grid-card-w);
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: var(--grid-card-w);
+  translate: -50% 0;
+  transform: scale(calc(100cqw / var(--grid-card-w)));
+  transform-origin: top center;
+  will-change: auto;
+}
+
+@media (max-width: 720px) {
+  .bulk-grid {
+    gap: 4px;
+  }
+}

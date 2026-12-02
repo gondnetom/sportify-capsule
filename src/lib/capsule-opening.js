@@ -13,9 +13,9 @@ const sparkColor = (k) => (k === 'N' ? '#ffffff' : RANK_COLOR[k]);
  * 캡슐 가챠 연출.
  * cinematic: 동전 투입 → 손잡이 클로즈업 → 1바퀴 (드르륵 소리) → 게이트 클로즈업, 열리며 캡슐 등장 → 앞에서 둥실 → 탭하면 열림
  * 빠른 연출: 손잡이 한 바퀴 → 게이트에서 쏙 → 바로 눈앞. holdAt(rank) 가 참이면 캡슐에서 멈추고 탭을 기다린다.
- * 10연: 돌리기 10번, 캡슐 10개 슈슉 → 한 번에 열리며 요약.
+ * 10연속: 동전 10개 → 돌리기 10번, 캡슐 10개 슈슉 → 한 번에 열리며 요약.
  */
-export function runCapsule({ overlay, body, fxLayer, fx, m3d, stage, results, cardHtml, cinematic, holdAt, onFinish }) {
+export function runCapsule({ overlay, body, fxLayer, fx, m3d, stage, results, cardHtml, cinematic, again = false, holdAt, onFinish }) {
   let skipping = false;
   let aborted = false;
   let hurry = false;
@@ -150,7 +150,7 @@ export function runCapsule({ overlay, body, fxLayer, fx, m3d, stage, results, ca
     else if (!hurry && live()) {
       hurry = true;
       m3d.finishAll();
-    }
+    } else if (live() && m3d.coins.size) m3d.finishAll();
   };
   const onKey = (e) => {
     if (e.key !== ' ' && e.key !== 'Enter') return;
@@ -315,6 +315,7 @@ export function runCapsule({ overlay, body, fxLayer, fx, m3d, stage, results, ca
       await Promise.all([m3d.moveTo(cap, front(), D(700), ease.inOut, 3.5), m3d.fade(1, D(700), veilAt())]);
     } else {
       const q = holdAt(k) ? 1 : 0.7;
+      if (!again) await m3d.insertCoin(D(620 * q), () => sound('drop', { rate: 2.2, gain: 0.8 }));
       await turn(420 * q, 1.4 / q);
       await m3d.gate(true, D(150 * q));
       cap = m3d.spawn(k);
@@ -334,6 +335,11 @@ export function runCapsule({ overlay, body, fxLayer, fx, m3d, stage, results, ca
   }
 
   async function ten() {
+    if (!again) {
+      await m3d.fly('coin', D(520));
+      await m3d.insertCoins(results.length, D(560), D(120), (i) => sound('drop', { rate: 2.1 + i * 0.04, gain: 0.75 }));
+      await m3d.fly('front', D(560));
+    }
     const pos = slots(results.length);
     await m3d.gate(true, D(180));
     const caps = [];
@@ -412,8 +418,8 @@ export function runCapsule({ overlay, body, fxLayer, fx, m3d, stage, results, ca
     m3d.dim(0);
     m3d.setIdle(false);
     m3d.mount(stage);
-    // 연출용 첫 뽑기만 홈 시점에서 날아가고, 다시 뽑기·10연은 정면 시점에 고정한 채 시작한다
-    m3d.setPose(m3d.pose(cinematic && !multi ? 'home' : 'front'));
+    // 첫 1회 뽑기와 연속 뽑기는 홈 시점에서 투입구로 날아가 동전부터 넣는다. 1회 다시 뽑기는 정면에서 바로 동전을 넣는다
+    m3d.setPose(m3d.pose(cinematic || (multi && !again) ? 'home' : 'front'));
     if (skipping) m3d.skipping = true;
     if (multi) await ten();
     else await single();

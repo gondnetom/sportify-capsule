@@ -7,7 +7,7 @@ const TAU = Math.PI * 2;
 
 export const CAPSULE_COLOR = { N: '#8f9aa8', R: '#2f7cf6', SR: '#9b4dff', SSR: '#ffbf1f', UR: '#ff2343', LR: null };
 const DECOR = ['N', 'N', 'R', 'R', 'R', 'SR', 'SR', 'SSR', 'UR', 'LR'];
-const CAP_R = 0.19;
+export const CAP_R = 0.19;
 const CLEAR_A = 0.46;
 const KEY_A = 0.32;
 const GATE_R = 0.207;
@@ -174,6 +174,7 @@ export class Machine3D {
     this.scene.add(this.camera);
     this.tweens = new Set();
     this.live = new Set();
+    this.coins = new Set();
     this.idle = false;
     this.skipping = false;
     this.dimK = 0;
@@ -324,6 +325,8 @@ export class Machine3D {
     this.coin.add(coinMesh);
     this.coin.visible = false;
     this.root.add(this.coin);
+    const coinSize = new THREE.Box3().setFromObject(this.coin).getSize(new THREE.Vector3());
+    this.coinD = Math.max(coinSize.x, coinSize.y, coinSize.z) || 0.08;
 
     const keyMesh = keyGltf.scene.getObjectByProperty('isMesh', true);
     this.tplKey = keyMesh.geometry;
@@ -425,23 +428,44 @@ export class Machine3D {
       rank: DECOR[Math.floor(Math.random() * DECOR.length)],
       ui: i,
     }));
+    for (const it of this.globe) it.decor = it.rank;
     this.globeScale = s;
     const up = new THREE.InstancedMesh(this.tplUp, this.clearMat, pts.length);
     up.renderOrder = 1;
-    this.globeMeshes = [up];
+    up.frustumCulled = false;
+    this.root.add(up);
+    this.globeUp = up;
+    this.globeDn = [];
+    this.buildGlobeShells();
+  }
+
+  /** 머신 안 캡슐 아랫껍질을 지금 랭크대로 랭크별 InstancedMesh 로 다시 묶는다 */
+  buildGlobeShells() {
+    for (const m of this.globeDn) {
+      this.root.remove(m);
+      m.dispose();
+    }
     const byRank = {};
     for (const it of this.globe) (byRank[it.rank] ||= []).push(it);
-    for (const [rank, list] of Object.entries(byRank)) {
+    this.globeDn = Object.entries(byRank).map(([rank, list]) => {
       const dn = new THREE.InstancedMesh(this.tplDown, this.capMat(rank), list.length);
       list.forEach((it, i) => Object.assign(it, { dn, di: i }));
-      this.globeMeshes.push(dn);
-    }
-    this.globeUp = up;
-    for (const m of this.globeMeshes) {
-      m.frustumCulled = false;
-      this.root.add(m);
-    }
+      dn.frustumCulled = false;
+      this.root.add(dn);
+      return dn;
+    });
+    this.globeMeshes = [this.globeUp, ...this.globeDn];
     this.placeGlobe();
+  }
+
+  /** 머신 안 캡슐 색을 주어진 랭크들로 바꾼다 (모자라면 되풀이). 비우면 원래 장식 색으로 */
+  setGlobeRanks(ranks) {
+    if (!this.globe) return;
+    const same = this.globe.every((it, i) => it.rank === (ranks?.length ? ranks[i % ranks.length] : it.decor));
+    if (same) return;
+    this.globe.forEach((it, i) => (it.rank = ranks?.length ? ranks[i % ranks.length] : it.decor));
+    this.buildGlobeShells();
+    this.wake();
   }
 
   placeGlobe() {
@@ -565,6 +589,7 @@ export class Machine3D {
 
   /** 진행 중인 모든 움직임을 끝 상태로 */
   finishAll() {
+    this.rushGen = (this.rushGen || 0) + 1;
     for (const tw of [...this.tweens]) {
       tw.fn(1);
       this.tweens.delete(tw);
@@ -574,14 +599,14 @@ export class Machine3D {
   }
 
   /** 손잡이 turns 바퀴. 90°마다 onNotch */
-  spinHandle(dur, turns = 1, onNotch) {
+  spinHandle(dur, turns = 1, onNotch, e = ease.inOut) {
     const z0 = this.handle.rotation.z;
     let notch = 0;
     return this.tween(dur, (k) => {
       this.handle.rotation.z = z0 - k * TAU * turns;
       const n = Math.floor(k * turns * 4 + 1e-6);
       while (notch < n) onNotch?.(notch++);
-    }, ease.inOut).then(() => {
+    }, e).then(() => {
       this.handle.rotation.z = 0;
     });
   }
@@ -609,6 +634,58 @@ export class Machine3D {
     onIn?.();
     await this.tween(dur * 0.25, (k) => c.position.lerpVectors(p2, p3, k), (t) => t * t);
     c.visible = false;
+    this.wake();
+  }
+
+  /**
+   * 동전 n개를 gap 간격으로 연달아 넣는다. 투입구 정면 축을 따라 세운 채로 한 줄로 날아와 그대로 꽂힌다.
+   * 간격이 동전 지름보다 좁아지지 않도록 속도를 맞춘다 (등속이라 줄 간격이 끝까지 유지된다).
+   */
+  async insertCoins(n, dur, gap, onIn) {
+    const s = this.slotFront;
+    const p2 = s.clone().add(new THREE.Vector3(0, 0, 0.035));
+    const p3 = s.clone().add(new THREE.Vector3(0, 0, -0.14));
+    // 화면 밖에서 들어오도록, 투입구 축을 따라 경로 시작점을 화면 밖까지 늘린다
+    const dir = new THREE.Vector3(0, 0, 1);
+    this.camera.updateMatrixWorld();
+    const at = (t) => p2.clone().addScaledVector(dir, t);
+    let t = 0.3;
+    for (; t <= 2.5; t += 0.05) {
+      const v = at(t).project(this.camera);
+      if (v.z >= 1) {
+        t -= 0.05;
+        break;
+      }
+      if (Math.abs(v.x) > 1.3 || Math.abs(v.y) > 1.3) break;
+    }
+    const p0 = at(t);
+    const len = p0.distanceTo(p2);
+    const ta = Math.min(dur * 0.75, (len * gap) / (this.coinD * 1.35));
+    const ts = Math.max(40, (ta * p2.distanceTo(p3)) / len);
+    const runs = [];
+    // 탭(finishAll)이 들어오면 남은 동전은 더 띄우지 않는다
+    const gen = this.rushGen;
+    for (let i = 0; i < n && this.rushGen === gen; i++) {
+      const c = this.coin.clone();
+      c.visible = true;
+      c.position.copy(p0);
+      c.rotation.set(0, 0, 0);
+      this.root.add(c);
+      this.coins.add(c);
+      runs.push(
+        this.tween(ta, (k) => c.position.lerpVectors(p0, p2, k), ease.lin)
+          .then(() => {
+            onIn?.(i);
+            return this.tween(ts, (k) => c.position.lerpVectors(p2, p3, k), ease.lin);
+          })
+          .then(() => {
+            this.root.remove(c);
+            this.coins.delete(c);
+          }),
+      );
+      if (i < n - 1) await this.tween(gap, () => {}, ease.lin);
+    }
+    await Promise.all(runs);
     this.wake();
   }
 
@@ -697,6 +774,8 @@ export class Machine3D {
       c.userData.key?.material.dispose();
     }
     this.live.clear();
+    for (const c of this.coins) this.root.remove(c);
+    this.coins.clear();
     if (this.coin) this.coin.visible = false;
     this.wake();
   }
@@ -704,7 +783,12 @@ export class Machine3D {
   project(obj) {
     const v = new THREE.Vector3();
     obj.getWorldPosition(v);
-    v.project(this.camera);
+    return this.projectPoint(v);
+  }
+
+  /** 월드 좌표 점의 화면 위치(px) */
+  projectPoint(p) {
+    const v = p.clone().project(this.camera);
     const r = this.canvas.getBoundingClientRect();
     return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
   }

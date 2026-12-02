@@ -315,23 +315,6 @@ main.gacha {
   font-family: var(--num);
 }
 
-.z-odds {
-  margin: 8px 0 0;
-  text-align: center;
-  line-height: 1.45;
-}
-
-.z-odds p {
-  margin: 0;
-  font-size: 11.5px;
-  color: var(--sub);
-}
-
-.z-odds .odds {
-  font-size: 10.5px;
-  color: var(--mute);
-}
-
 .dock {
   flex: none;
   display: grid;
@@ -384,6 +367,16 @@ main.gacha {
 }
 
 .dock .side:disabled small {
+  color: var(--mute);
+}
+
+.dock #pull-ren {
+  box-shadow: inset 0 0 0 2px var(--red);
+  color: var(--red);
+}
+
+.dock #pull-ren:disabled {
+  box-shadow: inset 0 0 0 2px var(--line);
   color: var(--mute);
 }
 

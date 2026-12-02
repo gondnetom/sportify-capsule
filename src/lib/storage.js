@@ -39,6 +39,7 @@ export function writeSave(state) {
     fx: state.fx,
     snd: state.snd,
     claimed: state.claimed || {},
+    dup: state.dup ? 1 : 0,
   };
   localStorage.setItem(KEY, JSON.stringify(slim));
 }
