@@ -24,7 +24,6 @@ export function runBulk({ overlay, body, fxLayer, fx, m3d, stage, results, cardH
   const running = new Set();
   const live = () => !skipping && !aborted;
   const D = (ms) => (hurry ? ms * 0.4 : ms);
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const tier = count >= 500 ? 'xl' : 'lg';
 
   const parade = results
@@ -454,7 +453,7 @@ export function runBulk({ overlay, body, fxLayer, fx, m3d, stage, results, cardH
     await new Promise((r) => requestAnimationFrame(r));
     if (aborted) return;
     layout();
-    if (reduce || skipping) return finish();
+    if (skipping) return finish();
     if (m3d) {
       await intro();
       await pour();
