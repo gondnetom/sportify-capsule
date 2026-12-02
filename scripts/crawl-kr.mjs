@@ -45,8 +45,8 @@ const PARALLEL = 6;
 const TIERS = [
   { key: 'LR', share: 0.001, rate: 0.5, pt: 150 },
   { key: 'UR', share: 0.005, rate: 1.5, pt: 50 },
-  { key: 'SSR', share: 0.03, rate: 6, pt: 20 },
-  { key: 'SR', share: 0.1, rate: 12, pt: 10 },
+  { key: 'SSR', share: 0.03, rate: 5, pt: 20 },
+  { key: 'SR', share: 0.1, rate: 13, pt: 10 },
   { key: 'R', share: 0.3, rate: 30, pt: 4 },
   { key: 'N', share: 1, rate: 50, pt: 2 },
 ];

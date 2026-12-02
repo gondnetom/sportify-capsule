@@ -5,7 +5,6 @@ import {
   FOIL,
   hydrateChannels,
   groupByRank,
-  drawFrom,
   formatSubs,
   avatarUrl,
   channelUrl,
@@ -90,8 +89,8 @@ function paintChrome() {
   $('hud-z').textContent = uniqueOwned().toLocaleString('ko-KR');
   $('pull-ren').disabled = !S.ten && S.pt < 150;
   $('pull-ren').innerHTML = S.ten ? '10연 뽑기' : '10연<small>150p 해금</small>';
+  $('pull-sr').disabled = S.pt < 500;
   $('pull-ssr').disabled = S.pt < 1000;
-  $('pull-ur').disabled = S.pt < 10000;
   const mode = FX_MODES.find((m) => m.key === S.fx);
   $('fx-tog').innerHTML = `연출: <b>${mode.label}</b> ▸`;
   $('snd-tog').innerHTML = `소리: <b>${S.snd ? '켜짐' : '꺼짐'}</b>`;
@@ -103,7 +102,7 @@ function paintPacks() {
     const has = S.packs.includes(p.key);
     const pool = POOLS[p.key];
     const left = pool.length - ownedCount(pool);
-    const sub = !has ? `🔒${p.cost}p` : left ? `남은 ${left.toLocaleString('ko-KR')}명` : '✓ 완료';
+    const sub = !has ? `🔒${p.cost}p` : `남은 ${left.toLocaleString('ko-KR')}명`;
     return `<button type="button" class="pack ${S.pack === p.key ? 'on' : ''} ${has ? '' : 'locked'}" data-pack="${p.key}"><span>${p.name}</span><small>${sub}</small></button>`;
   }).join('');
   const box = $('packs');
@@ -184,13 +183,35 @@ function unlockPack(key) {
   sfx.playUnlock();
 }
 
+function ranksAtLeast(rankKey) {
+  const min = rankIdx(rankKey);
+  const groups = GROUPS[S.pack] || {};
+  return RANK_KEYS.filter((k) => rankIdx(k) >= min && (groups[k] || []).length);
+}
+
+function rollRank(rates, allowed = null) {
+  const groups = GROUPS[S.pack] || {};
+  const keys = RANK_KEYS.filter((k) => (rates[k] || 0) > 0 && (groups[k] || []).length && (!allowed || allowed.has(k)));
+  let total = 0;
+  for (const k of keys) total += rates[k];
+  if (!total) return null;
+  let x = Math.random() * total;
+  for (const k of keys) {
+    x -= rates[k];
+    if (x < 0) return k;
+  }
+  return keys[keys.length - 1];
+}
+
 function drawCard(rates = RATES, allowed = null) {
-  const card = drawFrom(GROUPS[S.pack], rates, RANK_KEYS, Math.random, (c) => !S.owned[c.id] && (!allowed || allowed.has(c.rank)));
+  const rank = rollRank(rates, allowed);
+  const pool = (rank && (GROUPS[S.pack] || {})[rank]) || [];
+  const card = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
   if (!card) return null;
   const isNew = !S.owned[card.id];
   S.owned[card.id] = (S.owned[card.id] || 0) + 1;
   S.pulls += 1;
-  const gain = PT_MAP[card.rank] || 2;
+  const gain = (PT_MAP[card.rank] || 2) * (isNew ? 1 : 1.5);
   S.pt += gain;
   if (!S.best || rankIdx(card.rank) > rankIdx(S.best)) S.best = card.rank;
   S.hist.unshift({ id: card.id, t: Date.now(), rank: card.rank, neu: isNew });
@@ -209,20 +230,13 @@ function canPull() {
 function pullOne(again = false) {
   if (!canPull()) return;
   const r = drawCard();
-  if (!r) {
-    alert(`「${currentPack().name}」머신의 유튜버를 모두 모았어요! 다른 머신을 골라 보세요.`);
-    return;
-  }
+  if (!r) return;
   save();
   startOpening([r], 'one', again);
 }
 
 function pullTen() {
   if (!canPull()) return;
-  if (ownedCount(POOLS[S.pack]) >= POOLS[S.pack].length) {
-    alert(`「${currentPack().name}」머신의 유튜버를 모두 모았어요! 다른 머신을 골라 보세요.`);
-    return;
-  }
   if (!S.ten) {
     if (S.pt < 150) {
       alert('10연 해금에 150p가 필요합니다.');
@@ -248,14 +262,16 @@ function pullGuaranteed(rankKey, cost, again = false) {
     alert(`${rankKey} 확정 뽑기에 ${cost}p가 필요해요. (${cost - S.pt}p 부족)`);
     return;
   }
-  const allowed = new Set([rankKey]);
-  const rates = Object.fromEntries(RANK_KEYS.map((k) => [k, k === rankKey ? 1 : 0]));
+  const allowed = new Set(ranksAtLeast(rankKey));
+  if (!allowed.size) {
+    alert(`해당 장르에는 ${rankKey} 이상의 키링이 없습니다.`);
+    return;
+  }
   S.pt -= cost;
-  const r = drawCard(rates, allowed);
+  const r = drawCard(RATES, allowed);
   if (!r) {
     S.pt += cost;
     save();
-    alert(`이 머신에는 아직 안 모은 ${rankKey} 유튜버가 없어요.`);
     return;
   }
   save();
@@ -830,8 +846,8 @@ $('packs').addEventListener('click', (e) => {
 $('pull1').onclick = () => pullOne();
 $('pack').onclick = () => pullOne();
 $('pull-ren').onclick = () => pullTen();
+$('pull-sr').onclick = () => pullGuaranteed('SR', 500);
 $('pull-ssr').onclick = () => pullGuaranteed('SSR', 1000);
-$('pull-ur').onclick = () => pullGuaranteed('UR', 10000);
 $('ov-close').onclick = () => !opening && closeOverlay();
 $('op-skip').onclick = () => opening?.skip();
 $('fx-tog').onclick = () => {

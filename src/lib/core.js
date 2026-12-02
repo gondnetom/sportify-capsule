@@ -12,8 +12,8 @@ export const PACKS = [
 export const DEFAULT_RANKS = [
   { key: 'LR', rate: 0.5, pt: 150 },
   { key: 'UR', rate: 1.5, pt: 50 },
-  { key: 'SSR', rate: 6, pt: 20 },
-  { key: 'SR', rate: 12, pt: 10 },
+  { key: 'SSR', rate: 5, pt: 20 },
+  { key: 'SR', rate: 13, pt: 10 },
   { key: 'R', rate: 30, pt: 4 },
   { key: 'N', rate: 50, pt: 2 },
 ];
