@@ -1,4 +1,5 @@
 import { FOIL } from './core.js';
+import { cachedArt } from './cover.js';
 import { RANK_COLOR } from './fx.js';
 
 const OUT_W = 1080;
@@ -352,7 +353,7 @@ async function renderKeyring(ch) {
     ['400', '600', '800', '900'].map((w) => document.fonts?.load(`${w} 20px "Pretendard JP"`).catch(() => {})),
   );
   const [icon, logo] = await Promise.all([
-    ch._icon ? loadImg(ch._icon) : null,
+    (cachedArt(ch.id) || ch._icon) ? loadImg(cachedArt(ch.id) || ch._icon) : null,
     loadImg(`${import.meta.env.BASE_URL}logo.svg`),
   ]);
 

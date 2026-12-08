@@ -11,7 +11,8 @@ import {
   coverUrl,
   placeholderUrl,
 } from './lib/core.js';
-import { openListen } from './lib/listen.js';
+import { warmCover, coverSrc } from './lib/cover.js';
+import { listenPageUrl, isPhone } from './lib/listen.js';
 import { loadSave, writeSave, resetSave } from './lib/storage.js';
 import { bindHolo, cardMarkup } from './lib/holo.js';
 import { packMarkup } from './lib/pack.js';
@@ -215,6 +216,7 @@ function drawCard(rates = RATES, allowed = null) {
   S.pt += gain;
   if (!S.best || rankIdx(card.rank) > rankIdx(S.best)) S.best = card.rank;
   S.hist.unshift({ id: card.id, t: Date.now(), rank: card.rank, neu: isNew });
+  warmCover(card);
   return { card, isNew, gain };
 }
 
@@ -384,17 +386,21 @@ let sharing = false;
 function mountCardLinks(host, card) {
   const links = document.createElement('div');
   links.className = 'card-links actions';
+  const href = listenPageUrl(card);
   links.innerHTML = `
-    <button type="button" data-act="listen">${btnHtml(ICON.link, '감상하기')}</button>
+    <a href="${escapeText(href)}" target="_blank" rel="noopener noreferrer" data-act="listen">${btnHtml(ICON.link, '감상하기')}</a>
     <button type="button" data-act="fav">${favLabel(card.id)}</button>
     <button type="button" data-act="share">${btnHtml(ICON.share, '공유하기')}</button>`;
   host.appendChild(links);
   links.onclick = async (e) => {
-    const btn = e.target.closest('button[data-act]');
+    const btn = e.target.closest('[data-act]');
     if (!btn) return;
     e.stopPropagation();
     if (btn.dataset.act === 'listen') {
-      openListen(card);
+      if (isPhone()) {
+        e.preventDefault();
+        location.assign(listenPageUrl(card));
+      }
       return;
     }
     if (btn.dataset.act === 'fav') {
@@ -543,7 +549,7 @@ function paintFinder() {
         const owned = !!S.owned[c.id];
         return `
       <li>
-        <img alt="" src="${c._icon}" data-fb="${c._fb}" loading="lazy" referrerpolicy="no-referrer" />
+        <img alt="" src="${coverSrc(c)}" data-fb="${c._fb}" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
         <div class="who">
           <strong>${escapeText(c.name)}</strong>
           <span>${escapeText(c.artist || '아티스트 미상')} · 청취지수 ${c._listenText} · ${c._packName}</span>
@@ -638,7 +644,7 @@ function paintAddHits() {
     .map((c) => {
       const on = have.has(c.id);
       return `<div class="z-add-hit">
-        <img alt="" src="${c._icon}" data-fb="${c._fb}" referrerpolicy="no-referrer" />
+        <img alt="" src="${coverSrc(c)}" data-fb="${c._fb}" decoding="async" referrerpolicy="no-referrer" />
         <div class="who"><strong>${escapeText(c.name)}</strong><span>${escapeText(c._packName)} · ${c.rank}</span></div>
         <button type="button" data-zput="${c.id}" ${on ? 'disabled' : ''}>${on ? '추가됨' : '추가'}</button>
       </div>`;
@@ -733,7 +739,7 @@ function paintMine() {
         const foil = FOIL[c.rank] || FOIL.N;
         return `<div class="mini ${owned ? '' : 'locked'}" data-id="${c.id}" role="button" tabindex="0">
           <div class="thumb">
-            <img alt="" src="${c._icon}" data-fb="${c._fb}" loading="lazy" referrerpolicy="no-referrer" />
+            <img alt="" src="${coverSrc(c)}" data-fb="${c._fb}" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
             <span class="badge" style="background:${foil.foil}">${c.rank}</span>
             <button type="button" class="kick" data-zdrop="${c.id}" aria-label="${escapeText(c.name)} 빼기">×</button>
           </div>
@@ -805,7 +811,7 @@ function paintZukan(keep = false) {
       return `${head}
       <button type="button" class="mini ${owned ? '' : 'locked'}" data-id="${c.id}">
         <div class="thumb">
-          <img alt="" src="${c._icon}" data-fb="${c._fb}" loading="lazy" referrerpolicy="no-referrer" />
+          <img alt="" src="${coverSrc(c)}" data-fb="${c._fb}" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
           <span class="badge" style="background:${foil.foil}">${c.rank}</span>
         </div>
         <div class="body">

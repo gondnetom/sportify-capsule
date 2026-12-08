@@ -1,4 +1,4 @@
-/** 가만히 있을 때도 살짝 옆에서 보는 시점이라 아크릴 옆면이 보인다 (holo.css --ex 기본값과 같게) */
+import { primeCover, cachedArt } from './cover.js';
 const REST_EX = 4;
 
 /** 카드 밖 커서의 기울기: 카드 가장자리에서 이 비율만큼 기울고, 화면 끝에서 최대가 된다 */
@@ -22,6 +22,7 @@ function reach(p, lo, hi, max) {
 export function bindHolo(el, opts) {
   if (!el || el.dataset.holoBound) return;
   el.dataset.holoBound = '1';
+  primeCover(el);
   const follow = typeof opts === 'object' && opts?.follow;
 
   let frame = 0;
@@ -105,7 +106,7 @@ export function cardMarkup(ch, { isNew = false, foil } = {}) {
             <span class="rank-tag">${ch.rank}</span>
           </div>
           <div class="art">
-            <img alt="" src="${escapeHtml(ch._icon)}" data-fb="${escapeHtml(ch._fb || ch._icon)}" loading="lazy" referrerpolicy="no-referrer" />
+            <img alt="" data-id="${escapeHtml(ch.id)}" data-title="${escapeHtml(ch.name)}" data-artist="${escapeHtml(ch.artist || '')}" data-caa="${escapeHtml(ch.cover ? ch._icon : '')}" src="${escapeHtml(cachedArt(ch.id) || ch._fb)}" decoding="async" referrerpolicy="no-referrer" />
             ${isNew ? '<span class="new">NEW</span>' : ''}
           </div>
           <p class="desc"><small>아티스트</small><span>${escapeHtml(descArtist)}</span></p>
