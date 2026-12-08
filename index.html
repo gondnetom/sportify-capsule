@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Sportify 캡슐 가챠 | 최애곡을 뽑을 때까지 가챠!</title>
+    <meta name="description" content="최애곡을 뽑을 때까지 가챠!" />
+    <meta name="theme-color" content="#121212" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="preconnect" href="https://itunes.apple.com" />
+    <link rel="icon" type="image/svg+xml" href="/sportify-capsule/logo.svg" />
+    <link rel="apple-touch-icon" href="/sportify-capsule/apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Sportify 캡슐 가챠" />
+    <meta property="og:title" content="Sportify 캡슐 가챠 | 최애곡을 뽑을 때까지 가챠!" />
+    <meta property="og:description" content="최애곡을 뽑을 때까지 가챠!" />
+    <!-- og:url · og:image · twitter:image 는 Worker(worker/index.js)가 요청 도메인 기준 절대 주소로 바꿔 내보낸다 -->
+    <meta property="og:url" content="/" />
+    <meta property="og:image" content="/sportify-capsule/ogp.jpg?v=32f180a9" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="/sportify-capsule/ogp.jpg?v=32f180a9" />
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2591338627775111" crossorigin="anonymous"></script>
+    <script type="module" crossorigin src="/sportify-capsule/assets/index-DvxCT_gH.js"></script>
+    <link rel="modulepreload" crossorigin href="/sportify-capsule/assets/three-Ba9DKtH3.js">
+    <link rel="stylesheet" crossorigin href="/sportify-capsule/assets/index-DORn42JN.css">
+  </head>
+  <body>
+    <div class="bg" aria-hidden="true"></div>
+
+    <header>
+      <h1 class="logo">
+        <button type="button" id="logo" aria-label="Sportify 캡슐 가챠 홈">
+          <img class="logo-mark" src="/sportify-capsule/logo.svg" alt="" width="40" height="40" />
+          <span class="label" aria-hidden="true"><b>Sportify</b><small><i>캡</i><i>슐</i><i>가</i><i>챠</i></small></span>
+        </button>
+      </h1>
+      <div class="head-right">
+        <nav>
+          <button type="button" id="nav-gacha" class="on">가챠</button>
+          <button type="button" id="nav-zukan">도감</button>
+          <button type="button" id="nav-ach">업적</button>
+          <button type="button" id="nav-search">검색</button>
+        </nav>
+      </div>
+    </header>
+
+    <main id="view-gacha" class="gacha">
+      <section class="machine">
+        <button class="pk-home" id="pack" type="button" aria-label="가챠 머신 돌리기"></button>
+        <div class="tog-row">
+          <button class="fx-tog" id="fx-tog" type="button"></button>
+          <button class="fx-tog" id="snd-tog" type="button"></button>
+          <span class="fx-tog pt-tag">보유: <b id="pt">0</b><b>p</b></span>
+        </div>
+      </section>
+      <div class="dock" id="dock">
+        <section class="packs" id="packs" aria-label="머신 고르기"></section>
+        <div class="dock-row">
+          <button class="side" id="pull-500" type="button">500연속<small>10000p</small></button>
+          <button class="side" id="pull-50" type="button">50연속<small>1000p</small></button>
+          <button class="side" id="pull-ren" type="button" disabled>10연속</button>
+        </div>
+        <button class="main" id="pull1" type="button">1회 뽑기</button>
+      </div>
+    </main>
+
+    <main id="view-zukan" hidden>
+      <label class="search">
+        <input id="zq" type="search" placeholder="모은 곡 검색" autocomplete="off" />
+      </label>
+      <p class="zukan-progress" id="zukan-progress"></p>
+      <div class="z-bar">
+        <div class="z-mode" id="z-mode" role="group" aria-label="표시">
+          <button type="button" data-zmode="own" aria-pressed="true">보유</button>
+          <button type="button" data-zmode="all" aria-pressed="false">전체</button>
+          <button type="button" data-zmode="fav" aria-pressed="false">♥ 즐겨찾기</button>
+          <button type="button" data-zmode="mine" aria-pressed="false">내 분류</button>
+        </div>
+        <button class="z-filter" id="reset" type="button">기록 초기화</button>
+      </div>
+      <div class="z-chips" id="z-pack" role="group" aria-label="장르"></div>
+      <div class="z-chips" id="z-rank" role="group" aria-label="랭크"></div>
+      <div id="z-mine" hidden></div>
+      <section class="zukan-grid" id="zukan-grid"></section>
+    </main>
+
+    <main id="view-ach" hidden>
+      <section class="ach-list" id="ach-list"></section>
+    </main>
+
+    <div class="overlay" id="overlay" hidden>
+      <div class="op-fx" id="op-fx" aria-hidden="true">
+        <div class="op-burst"></div>
+        <div class="op-rays"></div>
+        <div class="op-dim"></div>
+      </div>
+      <div class="op-stage" id="op-stage" aria-hidden="true" hidden></div>
+      <div class="overlay-top">
+        <button class="op-skip" id="op-skip" type="button">건너뛰기 ≫</button>
+        <span class="grow"></span>
+        <span class="chip">도감 <b id="hud-z">0</b></span>
+        <span class="chip"><b id="hud-pt">0</b>p</span>
+        <button class="close" id="ov-close" type="button" aria-label="닫기">×</button>
+      </div>
+      <div class="overlay-body" id="ov-body"></div>
+      <canvas class="op-canvas" id="op-canvas" aria-hidden="true"></canvas>
+    </div>
+
+    <main id="view-search" hidden>
+    <section class="finder" aria-labelledby="finder-title">
+      <h2 id="finder-title">내 최애곡도 있을까?</h2>
+      <p class="lead"><b>최애곡</b>을 뽑을 때까지 가챠!</p>
+      <p class="finder-sub" id="finder-sub">곡 목록을 불러오는 중…</p>
+      <label class="search">
+        <input id="fq" type="search" placeholder="곡 제목 또는 아티스트" autocomplete="off" />
+      </label>
+      <ul class="finder-list" id="finder-list"></ul>
+      <p class="finder-req">목록에 없는 곡은 따로 요청하면 넣어 드려요.</p>
+    </section>
+
+    <footer>
+      <p>곡 정보와 작곡·작사는 MusicBrainz, 앨범 이미지는 Cover Art Archive, 청취 수는 ListenBrainz 에서 받아 둔 값이며 실시간이 아닙니다.</p>
+      <p>기록은 이 기기 브라우저에만 저장됩니다. Spotify, Apple Music, YouTube는 각 권리자의 상표입니다.</p>
+      <ul class="foot-credits">
+        <li>
+          <span>영감을 받은 서비스 <a href="https://yt-gacha.web.app/" target="_blank" rel="noopener noreferrer">YouTuberカチャ</a></span>
+          <span class="foot-dot" aria-hidden="true">·</span>
+          <span>샤라웃 <a href="https://x.com/doranobic" target="_blank" rel="noopener noreferrer">@doranobic</a></span>
+        </li>
+        <li>
+          <span>제작 : <a href="https://store.steampowered.com/curator/46553057-Mortem4/" target="_blank" rel="noopener noreferrer">Mortem4</a></span>
+          <span class="foot-dot" aria-hidden="true">·</span>
+          <span><a href="https://x.com/mortem4studio" target="_blank" rel="noopener noreferrer">소식</a></span>
+        </li>
+      </ul>
+      <p class="foot-ver" id="foot-ver">v0.1.0</p>
+    </footer>
+    </main>
+
+  </body>
+</html>
