@@ -536,10 +536,10 @@
   display: grid;
   place-items: center;
   background:
-    radial-gradient(80% 60% at 50% 42%, #ff003355, #fff0 70%),
+    radial-gradient(80% 60% at 50% 42%, #1db95455, #fff0 70%),
     repeating-conic-gradient(from 0deg at 50% 42%, #ffffff08 0 10deg, #fff0 10deg 20deg),
     linear-gradient(160deg, #1b1b22, #0b0b0f);
-  box-shadow: 0 20px 40px #0006, inset 0 0 0 3px #ffffff22, inset 0 0 0 7px #ff003333;
+  box-shadow: 0 20px 40px #0006, inset 0 0 0 3px #ffffff22, inset 0 0 0 7px #1db95433;
   transition: box-shadow 0.3s;
 }
 
@@ -551,11 +551,11 @@
   width: 34cqw;
   aspect-ratio: 0.7;
   border-radius: 5cqw;
-  background: linear-gradient(150deg, #ff3355, #d80028);
+  background: linear-gradient(150deg, #1ed760, #148a3c);
   transform: rotate(-10deg);
   display: grid;
   place-items: center;
-  box-shadow: 0 4cqw 10cqw #ff003366;
+  box-shadow: 0 4cqw 10cqw #1db95466;
 }
 
 .cback .mk span {

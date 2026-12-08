@@ -1,15 +1,17 @@
 import './styles/app.css';
+import { version } from '../package.json';
 import {
   PACKS,
   DEFAULT_RANKS,
   FOIL,
-  hydrateChannels,
+  hydrateTracks,
   groupByRank,
   drawFrom,
-  formatSubs,
-  avatarUrl,
-  channelUrl,
+  formatCount,
+  coverUrl,
+  placeholderUrl,
 } from './lib/core.js';
+import { openListen } from './lib/listen.js';
 import { loadSave, writeSave, resetSave } from './lib/storage.js';
 import { bindHolo, cardMarkup } from './lib/holo.js';
 import { packMarkup } from './lib/pack.js';
@@ -24,6 +26,13 @@ import { SETS } from './lib/sets.js';
 if (import.meta.env.DEV) window.__share = { prepareShare, pick: (rank) => CH.find((c) => c.rank === rank) };
 
 const $ = (id) => document.getElementById(id);
+document.addEventListener('error', (e) => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement)) return;
+  const fb = img.dataset.fb;
+  if (!fb || img.getAttribute('src') === fb) return;
+  img.src = fb;
+}, true);
 const m3d = webglOK() ? new Machine3D() : null;
 if (import.meta.env.DEV) window.__m3d = m3d;
 const FX_MODES = [
@@ -47,15 +56,18 @@ function useData(data) {
   RANK_KEYS = RANKS.map((r) => r.key);
   RATES = Object.fromEntries(RANKS.map((r) => [r.key, r.rate]));
   PT_MAP = Object.fromEntries(RANKS.map((r) => [r.key, r.pt]));
-  CH = hydrateChannels(data).map((c) => ({
+  CH = hydrateTracks(data).map((c) => ({
     ...c,
-    _icon: avatarUrl(c),
-    _subsText: formatSubs(c.subs),
+    _icon: coverUrl(c),
+    _fb: placeholderUrl(c),
+    _listenText: formatCount(c.listens),
     _packName: (PACKS.find((p) => p.key === c.pack) || PACKS[0]).name,
   }));
   byId = Object.fromEntries(CH.map((c) => [c.id, c]));
   POOLS = Object.fromEntries(PACKS.map((p) => [p.key, p.key === 'all' ? CH : CH.filter((c) => c.pack === p.key)]));
   GROUPS = Object.fromEntries(PACKS.map((p) => [p.key, groupByRank(POOLS[p.key])]));
+  const updated = data.date ? String(data.date).replaceAll('-', '.') : '';
+  $('foot-ver').textContent = updated ? `v${version} · 마지막 업데이트 ${updated}` : `v${version}`;
 }
 
 const fx = new FxCanvas($('op-canvas'));
@@ -65,6 +77,9 @@ if (!PACKS.some((p) => p.key === S.pack)) S.pack = 'all';
 if (!FX_MODES.some((m) => m.key === S.fx)) S.fx = 'sr';
 sfx.setMuted(!S.snd);
 let zMode = 'own';
+let zList = null;
+let zCreating = false;
+let zAdding = false;
 let view = 'gacha';
 let opening = null;
 let homePackKey = null;
@@ -74,7 +89,11 @@ const ownedCount = (list) => list.filter((c) => S.owned[c.id]).length;
 const uniqueOwned = () => ownedCount(CH);
 const overlayOpen = () => !$('overlay').hidden;
 /** 전부 모으면 S.dup: 이후로는 가진 카드도 다시 나온다(복원추출) */
-const packDone = () => !S.dup && ownedCount(POOLS[S.pack]) >= POOLS[S.pack].length;
+const packDone = () => {
+  const pool = POOLS[S.pack] || [];
+  return pool.length > 0 && !S.dup && ownedCount(pool) >= pool.length;
+};
+const collectedMsg = () => `「${currentPack().name}」머신의 곡을 모두 모았어요! 다른 머신을 골라 보세요.`;
 
 function save() {
   grantNewAch();
@@ -106,7 +125,7 @@ function paintPacks() {
     const has = S.packs.includes(p.key);
     const pool = POOLS[p.key];
     const left = pool.length - ownedCount(pool);
-    const sub = !has ? `🔒${p.cost}p` : left ? `남은 ${left.toLocaleString('ko-KR')}명` : '✓ 완료';
+    const sub = !has ? `🔒${p.cost}p` : !pool.length ? '준비 중' : left ? `남은 ${left.toLocaleString('ko-KR')}곡` : '✓ 완료';
     return `<button type="button" class="pack ${S.pack === p.key ? 'on' : ''} ${has ? '' : 'locked'}" data-pack="${p.key}"><span>${p.name}</span><small>${sub}</small></button>`;
   }).join('');
   const box = $('packs');
@@ -200,9 +219,13 @@ function drawCard(rates = RATES, allowed = null) {
 }
 
 function canPull() {
-  if (!CH.length || opening || overlayOpen()) return false;
+  if (opening || overlayOpen()) return false;
   if (!S.packs.includes(S.pack)) {
     alert('아직 해금되지 않은 머신입니다.');
+    return false;
+  }
+  if (!POOLS[S.pack]?.length) {
+    alert('아직 이 장르의 곡 목록이 없어요. 목록을 넣은 뒤에 뽑을 수 있어요.');
     return false;
   }
   return true;
@@ -212,7 +235,7 @@ function pullOne(again = false) {
   if (!canPull()) return;
   const r = drawCard();
   if (!r) {
-    alert(`「${currentPack().name}」머신의 유튜버를 모두 모았어요! 다른 머신을 골라 보세요.`);
+    alert(collectedMsg());
     return;
   }
   save();
@@ -222,7 +245,7 @@ function pullOne(again = false) {
 function pullTen(again = false) {
   if (!canPull()) return;
   if (packDone()) {
-    alert(`「${currentPack().name}」머신의 유튜버를 모두 모았어요! 다른 머신을 골라 보세요.`);
+    alert(collectedMsg());
     return;
   }
   if (!S.ten) {
@@ -253,11 +276,11 @@ function pullBulk(count, cost, again = false) {
   const pool = POOLS[S.pack];
   const left = S.dup ? count : pool.length - ownedCount(pool);
   if (!left) {
-    alert(`「${currentPack().name}」머신의 유튜버를 모두 모았어요! 다른 머신을 골라 보세요.`);
+    alert(collectedMsg());
     return;
   }
   const n = Math.min(count, left);
-  if (n < count && !confirm(`이 머신에 남은 유튜버가 ${n.toLocaleString('ko-KR')}명이에요. ${cost.toLocaleString('ko-KR')}p로 남은 유튜버를 모두 뽑을까요?`)) return;
+  if (n < count && !confirm(`이 머신에 남은 곡이 ${n.toLocaleString('ko-KR')}곡이에요. ${cost.toLocaleString('ko-KR')}p로 남은 곡을 모두 뽑을까요?`)) return;
   S.pt -= cost;
   const results = [];
   for (let i = 0; i < n; i++) {
@@ -357,13 +380,12 @@ const favLabel = (id) => btnHtml(ICON.heart(!!S.fav[id]), S.fav[id] ? '즐겨찾
 
 let sharing = false;
 
-/** 카드 아래 채널 보기 / 즐겨찾기 / 공유하기. host 는 position 이 있는 컨테이너 */
+/** 카드 아래 감상하기 / 즐겨찾기 / 공유하기. host 는 position 이 있는 컨테이너 */
 function mountCardLinks(host, card) {
-  const url = channelUrl(card);
   const links = document.createElement('div');
   links.className = 'card-links actions';
   links.innerHTML = `
-    ${url ? `<a href="${url}" target="_blank" rel="noopener">${btnHtml(ICON.link, '채널 보기')}</a>` : ''}
+    <button type="button" data-act="listen">${btnHtml(ICON.link, '감상하기')}</button>
     <button type="button" data-act="fav">${favLabel(card.id)}</button>
     <button type="button" data-act="share">${btnHtml(ICON.share, '공유하기')}</button>`;
   host.appendChild(links);
@@ -371,6 +393,10 @@ function mountCardLinks(host, card) {
     const btn = e.target.closest('button[data-act]');
     if (!btn) return;
     e.stopPropagation();
+    if (btn.dataset.act === 'listen') {
+      openListen(card);
+      return;
+    }
     if (btn.dataset.act === 'fav') {
       if (S.fav[card.id]) delete S.fav[card.id];
       else S.fav[card.id] = 1;
@@ -498,16 +524,16 @@ const norm = (s) => s.toLowerCase().replace(/[\s@·._-]/g, '');
 function paintFinder() {
   const fmt = (n) => n.toLocaleString('ko-KR');
   $('finder-sub').textContent = CH.length
-    ? `명단에 있는 유튜버 ${fmt(CH.length)}명 중에서 검색해 보세요.`
-    : '명단을 불러오는 중…';
+    ? `목록에 있는 곡 ${fmt(CH.length)}곡 중에서 검색해 보세요.`
+    : '아직 곡 목록이 없어요. 목록을 넣으면 여기서 찾을 수 있어요.';
   const q = norm($('fq').value || '');
   if (!q || !CH.length) {
     $('finder-list').innerHTML = '';
     return;
   }
-  const hits = CH.filter((c) => norm(c.name).includes(q) || (c.handle && norm(c.handle).includes(q)));
+  const hits = CH.filter((c) => norm(c.name).includes(q) || (c.artist && norm(c.artist).includes(q)));
   if (!hits.length) {
-    $('finder-list').innerHTML = '<li class="none">명단에 없어요. 아래 버튼으로 추가를 요청해 주세요.</li>';
+    $('finder-list').innerHTML = '<li class="none">목록에 없어요.</li>';
     return;
   }
   $('finder-list').innerHTML =
@@ -517,16 +543,16 @@ function paintFinder() {
         const owned = !!S.owned[c.id];
         return `
       <li>
-        <img alt="" src="${c._icon}" loading="lazy" referrerpolicy="no-referrer" />
+        <img alt="" src="${c._icon}" data-fb="${c._fb}" loading="lazy" referrerpolicy="no-referrer" />
         <div class="who">
           <strong>${escapeText(c.name)}</strong>
-          <span>국내 #${fmt(c.no)} · 구독자 ${c._subsText} · ${c._packName}</span>
+          <span>${escapeText(c.artist || '아티스트 미상')} · 청취 ${c._listenText} · ${c._packName}</span>
         </div>
         <span class="tag" style="background:${(FOIL[c.rank] || FOIL.N).foil}">${c.rank}</span>
         ${owned ? `<button type="button" class="own" data-id="${c.id}">보기</button>` : '<span class="own">미보유</span>'}
       </li>`;
       })
-      .join('') + (hits.length > 8 ? `<li class="none">외 ${fmt(hits.length - 8)}명 더 있어요. 이름을 더 입력해 보세요.</li>` : '');
+      .join('') + (hits.length > 8 ? `<li class="none">외 ${fmt(hits.length - 8)}곡 더 있어요. 제목을 더 입력해 보세요.</li>` : '');
 }
 
 function escapeText(s) {
@@ -547,7 +573,34 @@ const fmt = (n) => n.toLocaleString('ko-KR');
 const pctOf = (a, b) => (b ? Math.floor((a / b) * 100) : 0);
 const ranksHighFirst = () => [...RANK_KEYS].sort((a, b) => rankIdx(b) - rankIdx(a));
 
+const LIST_COLORS = ['#1db954', '#e91429', '#3ea6ff', '#f59b23', '#8e44ec', '#00a3a3', '#e8002d'];
+
+function myLists() {
+  if (!Array.isArray(S.lists)) S.lists = [];
+  S.lists = S.lists.filter((l) => l && typeof l.id === 'string' && typeof l.name === 'string' && Array.isArray(l.ids));
+  return S.lists;
+}
+
+function currentList() {
+  return myLists().find((l) => l.id === zList) || null;
+}
+
 function paintZChips() {
+  const mine = zMode === 'mine';
+  $('z-rank').hidden = mine;
+  if (mine) {
+    $('z-pack').setAttribute('aria-label', '내 분류');
+    $('z-pack').innerHTML =
+      `<button type="button" class="z-plus" data-znew="1" aria-label="새 분류 만들기">+</button>` +
+      myLists()
+        .map(
+          (l, i) =>
+            `<button type="button" data-zlist="${l.id}" aria-pressed="${zList === l.id}" style="--cc:${LIST_COLORS[i % LIST_COLORS.length]}">${escapeText(l.name)}<small>${fmt(l.ids.length)}</small></button>`,
+        )
+        .join('');
+    return;
+  }
+  $('z-pack').setAttribute('aria-label', '장르');
   const inPack = (c, k) => k === 'all' || c.pack === k;
   const inRank = (c, k) => k === 'all' || c.rank === k;
   const chip = (attr, key, label, list, on, style = '') => {
@@ -566,9 +619,147 @@ function paintZChips() {
     .join('');
 }
 
+function paintAddHits() {
+  const box = $('z-add-list');
+  if (!box) return;
+  const list = currentList();
+  const q = norm($('z-add-q')?.value || '');
+  if (!q) {
+    box.innerHTML = '<p class="z-empty">곡 제목이나 아티스트를 입력하면 목록에서 찾아 넣을 수 있어요.</p>';
+    return;
+  }
+  const hits = CH.filter((c) => norm(c.name).includes(q) || (c.artist && norm(c.artist).includes(q))).slice(0, 8);
+  if (!hits.length) {
+    box.innerHTML = '<p class="z-empty">목록에 없는 곡이에요.</p>';
+    return;
+  }
+  const have = new Set(list?.ids || []);
+  box.innerHTML = hits
+    .map((c) => {
+      const on = have.has(c.id);
+      return `<div class="z-add-hit">
+        <img alt="" src="${c._icon}" data-fb="${c._fb}" referrerpolicy="no-referrer" />
+        <div class="who"><strong>${escapeText(c.name)}</strong><span>${escapeText(c._packName)} · ${c.rank}</span></div>
+        <button type="button" data-zput="${c.id}" ${on ? 'disabled' : ''}>${on ? '추가됨' : '추가'}</button>
+      </div>`;
+    })
+    .join('');
+}
+
+function paintMine() {
+  const lists = myLists();
+  const list = currentList();
+  if (list && CH.length) {
+    const next = list.ids.filter((id) => byId[id]);
+    if (next.length !== list.ids.length) {
+      list.ids = next;
+      save();
+    }
+  }
+  const host = $('z-mine');
+  host.hidden = false;
+  host.className = 'z-mine';
+  const draft = $('z-new-name')?.value ?? '';
+  const query = $('z-add-q')?.value ?? '';
+  const typingNew = document.activeElement?.id === 'z-new-name';
+  const typingAdd = document.activeElement?.id === 'z-add-q';
+  $('zq').placeholder = list ? '이 분류 안에서 검색' : '모은 곡 검색';
+  host.innerHTML = `
+    ${
+      zCreating
+        ? `<form class="z-mine-form" id="z-new-form">
+            <input id="z-new-name" maxlength="20" placeholder="분류 이름" autocomplete="off" enterkeyhint="done" />
+            <button type="submit">만들기</button>
+          </form>`
+        : ''
+    }
+    ${
+      list
+        ? `<div class="z-mine-bar">
+            <b>${escapeText(list.name)}</b>
+            <div class="z-mine-actions">
+              <button type="button" class="is-add" data-zadd="1">${zAdding ? '닫기' : '곡 추가'}</button>
+              <button type="button" data-zrename="1">이름</button>
+              <button type="button" data-zdel="1">삭제</button>
+            </div>
+          </div>`
+        : ''
+    }
+    ${
+      list && zAdding
+        ? `<div class="z-add">
+            <input id="z-add-q" type="search" placeholder="추가할 곡 검색" autocomplete="off" enterkeyhint="search" />
+            <div id="z-add-list"></div>
+          </div>`
+        : ''
+    }`;
+  if (zCreating) {
+    const input = $('z-new-name');
+    input.value = draft;
+    if (typingNew) input.focus();
+  }
+  if (list && zAdding) {
+    const input = $('z-add-q');
+    input.value = query;
+    if (typingAdd) input.focus();
+    paintAddHits();
+  }
+
+  const q = ($('zq').value || '').trim().toLowerCase();
+  if (!list) {
+    zMoreObserver.disconnect();
+    $('zukan-progress').textContent = lists.length
+      ? `내 분류 ${fmt(lists.length)}개`
+      : '나만의 분류를 만들어 보세요';
+    $('zukan-grid').innerHTML = `<p class="z-empty">${lists.length ? '위에서 분류를 골라 주세요.' : '+ 를 눌러 첫 분류를 만들어 보세요.'}</p>`;
+    return;
+  }
+  let members = list.ids.map((id) => byId[id]).filter(Boolean);
+  const ownedIn = members.filter((c) => S.owned[c.id]).length;
+  if (q) members = members.filter((c) => c.name.toLowerCase().includes(q) || (c.artist && c.artist.toLowerCase().includes(q)));
+  $('zukan-progress').textContent = `${list.name} ${fmt(list.ids.length)}곡 · 보유 ${fmt(ownedIn)}`;
+  if (!members.length) {
+    zMoreObserver.disconnect();
+    $('zukan-grid').innerHTML = `<p class="z-empty">${q ? '이 분류에서 그 곡은 없어요.' : '아직 비어 있어요. 곡 추가를 눌러 넣어 보세요.'}</p>`;
+    return;
+  }
+  const rest = members.length - zLimit;
+  zMoreObserver.disconnect();
+  $('zukan-grid').innerHTML =
+    members
+      .slice(0, zLimit)
+      .map((c) => {
+        const owned = !!S.owned[c.id];
+        const foil = FOIL[c.rank] || FOIL.N;
+        return `<div class="mini ${owned ? '' : 'locked'}" data-id="${c.id}" role="button" tabindex="0">
+          <div class="thumb">
+            <img alt="" src="${c._icon}" data-fb="${c._fb}" loading="lazy" referrerpolicy="no-referrer" />
+            <span class="badge" style="background:${foil.foil}">${c.rank}</span>
+            <button type="button" class="kick" data-zdrop="${c.id}" aria-label="${escapeText(c.name)} 빼기">×</button>
+          </div>
+          <div class="body">
+            <strong>${escapeText(c.name)}</strong>
+            <span>${owned ? `${formatCount(c.listens)} · 보유` : `미보유 · ${escapeText(c.artist || c._packName)}`}</span>
+          </div>
+        </div>`;
+      })
+      .join('') + (rest > 0 ? `<button type="button" class="z-more" id="z-more">더 보기 (${fmt(rest)}곡 남음)</button>` : '');
+  if (rest > 0) zMoreObserver.observe($('z-more'));
+}
+
 function paintZukan(keep = false) {
   if (!keep) zLimit = Z_PAGE;
+  if (zMode !== 'mine') {
+    zCreating = false;
+    zAdding = false;
+    $('zq').placeholder = '모은 곡 검색';
+    $('z-mine').hidden = true;
+  }
   paintZChips();
+  if (zMode === 'mine') {
+    paintMine();
+    return;
+  }
   const q = ($('zq').value || '').trim().toLowerCase();
   let list = CH.filter((c) => (zPack === 'all' || c.pack === zPack) && (zRank === 'all' || c.rank === zRank));
   const scopeOwned = ownedCount(list);
@@ -596,7 +787,7 @@ function paintZukan(keep = false) {
     : `도감 ${fmt(uniqueOwned())} / ${fmt(CH.length)} · ${fmt(S.pulls)}회 뽑음`;
   if (!list.length) {
     zMoreObserver.disconnect();
-    $('zukan-grid').innerHTML = `<p class="z-empty">${zMode === 'own' ? '아직 이 분류에서 모은 유튜버가 없어요.' : '해당하는 유튜버가 없어요.'}</p>`;
+    $('zukan-grid').innerHTML = `<p class="z-empty">${zMode === 'own' ? '아직 이 분류에서 모은 곡이 없어요.' : '해당하는 곡이 없어요.'}</p>`;
     return;
   }
   const rest = list.length - zLimit;
@@ -609,21 +800,21 @@ function paintZukan(keep = false) {
       const foil = FOIL[c.rank] || FOIL.N;
       const head =
         byRank && (i === 0 || arr[i - 1].rank !== c.rank)
-          ? `<h3 class="z-sec" style="--rc:${RANK_UI[c.rank]}"><b>${c.rank}</b> ${RANK_TITLE[c.rank]} <small>${fmt(rankCount[c.rank])}명</small></h3>`
+          ? `<h3 class="z-sec" style="--rc:${RANK_UI[c.rank]}"><b>${c.rank}</b> ${RANK_TITLE[c.rank]} <small>${fmt(rankCount[c.rank])}곡</small></h3>`
           : '';
       return `${head}
       <button type="button" class="mini ${owned ? '' : 'locked'}" data-id="${c.id}">
         <div class="thumb">
-          <img alt="" src="${c._icon}" loading="lazy" referrerpolicy="no-referrer" />
+          <img alt="" src="${c._icon}" data-fb="${c._fb}" loading="lazy" referrerpolicy="no-referrer" />
           <span class="badge" style="background:${foil.foil}">${c.rank}</span>
         </div>
         <div class="body">
           <strong>${owned ? c.name : '???'}</strong>
-          <span>${owned ? `${formatSubs(c.subs)} · ×${S.owned[c.id]}` : `#${fmt(c.no)} · ${c._packName}`}</span>
+          <span>${owned ? `청취 ${formatCount(c.listens)} · ×${S.owned[c.id]}` : `${escapeText(c.artist || c._packName)}`}</span>
         </div>
       </button>`;
       })
-      .join('') + (rest > 0 ? `<button type="button" class="z-more" id="z-more">더 보기 (${fmt(rest)}명 남음)</button>` : '');
+      .join('') + (rest > 0 ? `<button type="button" class="z-more" id="z-more">더 보기 (${fmt(rest)}곡 남음)</button>` : '');
   if (rest > 0) zMoreObserver.observe($('z-more'));
 }
 
@@ -672,12 +863,12 @@ function achGroups() {
   const all = uniqueOwned();
   const packs = PACKS.filter((p) => p.cost);
   const dex = [
-    [20, '수집가', '도감 20명'],
-    [100, '컬렉터', '도감 100명'],
-    [1000, '유튜브 백과사전', '도감 1,000명'],
-    [2500, '대형 수집가', '도감 2,500명'],
-    [5000, '아카이버', '도감 5,000명'],
-    [8000, '인간 데이터베이스', '도감 8,000명'],
+    [20, '수집가', '도감 20곡'],
+    [100, '컬렉터', '도감 100곡'],
+    [1000, '음악 백과사전', '도감 1,000곡'],
+    [2500, '대형 수집가', '도감 2,500곡'],
+    [5000, '아카이버', '도감 5,000곡'],
+    [8000, '사운드 데이터베이스', '도감 8,000곡'],
   ];
   const base = [
     goalAch('ten', '연차 해금', '10연속 해금', S.ten ? 1 : 0, 1, 100),
@@ -691,7 +882,7 @@ function achGroups() {
     ...dex
       .filter(([n]) => n < CH.length)
       .map(([n, title, desc]) => goalAch(`dex-${n}`, title, desc, all, n, countReward(n))),
-    goalAch('dex-all', '완전 정복', '명단에 있는 유튜버를 전부 모으기', all, CH.length, 10000000),
+    ...(CH.length ? [goalAch('dex-all', '완전 정복', '목록에 있는 곡을 전부 모으기', all, CH.length, 10000000)] : []),
   ];
 
   const genre = packs.map((p) => {
@@ -700,13 +891,13 @@ function achGroups() {
     const top = pool.filter((c) => rankIdx(c.rank) >= rankIdx('SSR'));
     const intro = Math.min(10, pool.length);
     const items = [
-      goalAch(`genre-${p.key}-in`, `${p.name} 입문`, `${p.name} 유튜버 ${fmt(intro)}명 모으기`, own, intro, countReward(intro)),
+      goalAch(`genre-${p.key}-in`, `${p.name} 입문`, `${p.name} 곡 ${fmt(intro)}곡 모으기`, own, intro, countReward(intro)),
       goalAch(`genre-${p.key}-half`, `${p.name} 마니아`, `${p.name} 절반 모으기`, own, Math.ceil(pool.length / 2), countReward(Math.ceil(pool.length / 2))),
       goalAch(`genre-${p.key}-all`, `${p.name} 정복`, `${p.name} 전부 모으기`, own, pool.length, countReward(pool.length)),
     ];
     if (top.length) items.splice(1, 0, goalAch(`genre-${p.key}-ace`, `${p.name} 에이스`, `${p.name}에서 SSR 랭크 이상 1개`, ownedCount(top), 1, 100));
     return { title: p.name, color: p.color, own, total: pool.length, items: items.filter((a) => a.goal > 0) };
-  });
+  }).filter((g) => g.items.length);
 
   const rank = ranksHighFirst().map((k) => {
     const pool = CH.filter((c) => c.rank === k);
@@ -721,19 +912,18 @@ function achGroups() {
     ];
     const seen = new Set();
     const items = steps
-      .filter(([, , , g]) => g > 0 && !seen.has(g) && seen.add(g))
+      .filter(([, , , g]) => g > 0 && g <= pool.length && !seen.has(g) && seen.add(g))
       .map(([step, t, d, g]) => goalAch(`rank-${k}-${step}`, t, d, own, g, rankReward(k, g, pool.length)));
     return { title: k, color: RANK_UI[k] || '#555', foil: (FOIL[k] || FOIL.N).foil, own, total: pool.length, items };
-  });
+  }).filter((g) => g.items.length);
 
-  const byHandle = Object.fromEntries(CH.filter((c) => c.handle).map((c) => [c.handle, c]));
   const sets = packs
     .map((p) => {
       const built = SETS.filter((s) => s.genre === p.key)
         .map((s) => ({
           ...s,
           found: s.members.flatMap((m) => {
-            const ch = byHandle[m.handle];
+            const ch = byId[m.id];
             return ch ? [{ ch, label: m.label }] : [];
           }),
         }))
@@ -913,16 +1103,84 @@ $('z-mode').onclick = (e) => {
   const btn = e.target.closest('[data-zmode]');
   if (!btn) return;
   zMode = btn.dataset.zmode;
+  if (zMode === 'mine' && !currentList() && myLists()[0]) zList = myLists()[0].id;
   for (const b of $('z-mode').querySelectorAll('[data-zmode]')) {
     b.setAttribute('aria-pressed', String(b === btn));
   }
   paintZukan();
 };
 $('z-pack').onclick = (e) => {
+  const made = e.target.closest('[data-znew]');
+  if (made) {
+    zCreating = !zCreating;
+    zAdding = false;
+    paintZukan(true);
+    $('z-new-name')?.focus();
+    return;
+  }
+  const mine = e.target.closest('[data-zlist]');
+  if (mine) {
+    zList = mine.dataset.zlist;
+    zCreating = false;
+    zAdding = false;
+    paintZukan();
+    return;
+  }
   const btn = e.target.closest('[data-zpack]');
   if (!btn) return;
   zPack = btn.dataset.zpack;
   paintZukan();
+};
+$('z-mine').onclick = (e) => {
+  const list = currentList();
+  if (e.target.closest('[data-zadd]')) {
+    zAdding = !zAdding;
+    zCreating = false;
+    paintZukan(true);
+    if (zAdding) $('z-add-q')?.focus();
+    return;
+  }
+  if (e.target.closest('[data-zrename]') && list) {
+    const name = prompt('분류 이름', list.name);
+    if (name == null) return;
+    const next = name.trim().slice(0, 20);
+    if (!next) return;
+    list.name = next;
+    save();
+    paintZukan(true);
+    return;
+  }
+  if (e.target.closest('[data-zdel]') && list) {
+    if (!confirm(`「${list.name}」 분류를 지울까요? 곡 기록은 그대로예요.`)) return;
+    S.lists = myLists().filter((l) => l.id !== list.id);
+    zList = S.lists[0]?.id || null;
+    zAdding = false;
+    save();
+    paintZukan();
+    return;
+  }
+  const put = e.target.closest('[data-zput]');
+  if (put && list && !list.ids.includes(put.dataset.zput)) {
+    list.ids.push(put.dataset.zput);
+    save();
+    paintZukan(true);
+  }
+};
+$('z-mine').oninput = (e) => {
+  if (e.target.id === 'z-add-q') paintAddHits();
+};
+$('z-mine').onsubmit = (e) => {
+  e.preventDefault();
+  const name = ($('z-new-name')?.value || '').trim().slice(0, 20);
+  if (!name) return;
+  const list = { id: `l${Date.now().toString(36)}`, name, ids: [] };
+  S.lists = [...myLists(), list];
+  zList = list.id;
+  zCreating = false;
+  zAdding = true;
+  save();
+  paintZukan();
+  $('z-add-q')?.focus();
 };
 $('z-rank').onclick = (e) => {
   const btn = e.target.closest('[data-zrank]');
@@ -942,10 +1200,20 @@ $('zukan-grid').onclick = (e) => {
     paintZukan(true);
     return;
   }
+  const drop = e.target.closest('[data-zdrop]');
+  if (drop) {
+    const list = currentList();
+    if (list) {
+      list.ids = list.ids.filter((id) => id !== drop.dataset.zdrop);
+      save();
+      paintZukan(true);
+    }
+    return;
+  }
   const btn = e.target.closest('[data-id]');
   if (!btn) return;
   const ch = byId[btn.dataset.id];
-  if (ch && S.owned[ch.id]) showDetail(ch);
+  if (ch && (S.owned[ch.id] || zMode === 'mine')) showDetail(ch);
 };
 $('reset').onclick = () => {
   if (!confirm('이 기기의 가챠 기록을 모두 지울까요?')) return;
@@ -972,7 +1240,7 @@ paintChrome();
 setView('gacha');
 homeMachine();
 
-fetch(`${import.meta.env.BASE_URL}data/channels.json`)
+fetch(`${import.meta.env.BASE_URL}data/tracks.json`)
   .then((r) => {
     if (!r.ok) throw new Error(String(r.status));
     return r.json();
@@ -988,5 +1256,5 @@ fetch(`${import.meta.env.BASE_URL}data/channels.json`)
   })
   .catch((err) => {
     console.error('[data]', err);
-    alert('채널 정보를 불러오지 못했습니다. 새로고침해 주세요.');
+    alert('곡 목록을 불러오지 못했습니다. 새로고침해 주세요.');
   });

@@ -4,7 +4,8 @@ import { RANK_COLOR } from './fx.js';
 const OUT_W = 1080;
 const OUT_H = 1350;
 const FONT = '"Pretendard JP", sans-serif';
-const SITE_HOST = 'ytcapsule.fun';
+const siteHost = () => (typeof location === 'undefined' ? '' : location.host);
+const siteUrl = () => (typeof location === 'undefined' ? '' : `${location.origin}/`);
 
 // 키링 원본(평면) 크기. 카드 비율은 app.css 의 --card-ratio 와 같다.
 const CW = 640;
@@ -278,21 +279,20 @@ function drawCard(g, ch, icon) {
   g.font = `400 ${5.2 * u}px ${FONT}`;
   g.fillStyle = '#d6d6d6';
   g.textBaseline = 'middle';
-  const desc = ch.desc?.trim() || `${ch._packName} 채널`;
+  const desc = [ch.artist, ch.credit].filter(Boolean).join(' · ') || ch._packName;
   const lh = 5.2 * u * 1.4;
   wrapLines(g, desc, fw - 12 * u, 2).forEach((line, i) => {
     g.fillText(line, fx + 6 * u, ay + ah + 2.6 * u + lh * (i + 0.5));
   });
 
-  // 구독자
-  const [, num = ch._subsText, unit = ''] = /^([\d.,]+)(.*)$/.exec(ch._subsText) || [];
+  const [, num = ch._listenText, unit = ''] = /^([\d.,]+)(.*)$/.exec(ch._listenText || '') || [];
   const bottom = fy + fh - 5 * u;
   g.textBaseline = 'alphabetic';
   g.font = `600 ${4.2 * u}px ${FONT}`;
   g.fillStyle = '#a8a8a8';
   g.textAlign = 'right';
   g.fillText(
-    `${ch.no ? `국내 #${ch.no.toLocaleString('ko-KR')} · ` : ''}${ch._packName}`,
+    ch._packName,
     fx + fw - 6 * u,
     bottom - 1.6 * u,
   );
@@ -310,7 +310,7 @@ function drawCard(g, ch, icon) {
   }
   g.font = `600 ${4.4 * u}px ${FONT}`;
   g.fillStyle = '#a8a8a8';
-  g.fillText('구독자', fx + 6 * u, bottom - 15.6 * u);
+  g.fillText('청취', fx + 6 * u, bottom - 15.6 * u);
 
   // 빛 반사 (카드 면 위 .glare / .shine 느낌)
   const glare = g.createRadialGradient(fx + fw * 0.22, fy + fh * 0.18, 0, fx + fw * 0.22, fy + fh * 0.18, fw * 0.9);
@@ -369,7 +369,7 @@ async function renderKeyring(ch) {
   );
   const [icon, logo] = await Promise.all([
     ch._icon ? loadImg(ch._icon) : null,
-    loadImg(`${import.meta.env.BASE_URL}logo.webp`),
+    loadImg(`${import.meta.env.BASE_URL}logo.svg`),
   ]);
 
   const flat = canvas(TW, TH);
@@ -437,7 +437,7 @@ async function renderKeyring(ch) {
   g.drawImage(proj, -pcx, -pcy);
   g.restore();
 
-  const brand = 'Youtuber 캡슐 가챠';
+  const brand = 'Sportify 캡슐 가챠';
   g.font = `800 38px ${FONT}`;
   const tw = g.measureText(brand).width;
   const ls = 58;
@@ -449,7 +449,7 @@ async function renderKeyring(ch) {
   g.font = `600 28px ${FONT}`;
   g.fillStyle = '#9a9a9a';
   g.letterSpacing = '1px';
-  g.fillText(SITE_HOST, OUT_W / 2, OUT_H - 70);
+  g.fillText(siteHost(), OUT_W / 2, OUT_H - 70);
   g.letterSpacing = '0px';
 
   return new Promise((resolve) => out.toBlob(resolve, 'image/jpeg', 0.92));
@@ -483,8 +483,8 @@ function download(blob, name) {
  * 반환: 'shared' | 'saved' | 'copied' | 'retry' | 'cancel' | 'fail'
  */
 export async function shareKeyring(ch) {
-  const url = `https://${SITE_HOST}/`;
-  const text = `[${ch.rank}] ${ch.name} 키링 뽑았다!`;
+  const url = siteUrl();
+  const text = `[${ch.rank}] ${ch.artist ? `${ch.artist} - ` : ''}${ch.name} 뽑았다!`;
   const name = `keyring-${ch.rank}.jpg`;
   // 인스타 스토리는 공유 시트로 받은 글·링크를 버린다. 링크 스티커에 붙여 넣도록 탭한 순간(첫 await 전)에 복사해 둔다
   const linkCopied = navigator.share && navigator.clipboard ? navigator.clipboard.writeText(url).then(() => true, () => false) : null;
@@ -493,9 +493,9 @@ export async function shareKeyring(ch) {
     const file = blob && new File([blob], name, { type: 'image/jpeg' });
     if (navigator.share) {
       if (file && navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: 'Youtuber 캡슐 가챠', text: `${text}\n${url}` });
+        await navigator.share({ files: [file], title: 'Sportify 캡슐 가챠', text: `${text}\n${url}` });
       } else {
-        await navigator.share({ title: 'Youtuber 캡슐 가챠', text, url });
+        await navigator.share({ title: 'Sportify 캡슐 가챠', text, url });
       }
       await linkCopied;
       return 'shared';

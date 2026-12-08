@@ -107,11 +107,12 @@ function drawPoster(g, w, h, pack) {
   g.textBaseline = 'middle';
   let brand = w * 0.075;
   g.font = `900 ${Math.round(brand)}px "Pretendard JP", sans-serif`;
-  while (g.measureText('YOUTUBER CAPSULE GATCHA').width > w * 0.88 && brand > 12) {
+  const posterBrand = 'SPORTIFY CAPSULE GATCHA';
+  while (g.measureText(posterBrand).width > w * 0.88 && brand > 12) {
     brand *= 0.94;
     g.font = `900 ${Math.round(brand)}px "Pretendard JP", sans-serif`;
   }
-  g.fillText('YOUTUBER CAPSULE GATCHA', w / 2, h * 0.1);
+  g.fillText(posterBrand, w / 2, h * 0.1);
   let size = w * 0.2;
   g.font = `900 ${Math.round(size)}px "Pretendard JP", sans-serif`;
   while (g.measureText(pack.name).width > w * 0.86 && size > 20) {

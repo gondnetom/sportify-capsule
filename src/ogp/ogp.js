@@ -2,7 +2,7 @@ import '../styles/fonts.css';
 import * as THREE from 'three';
 import { Machine3D } from '../lib/machine3d.js';
 import { PACKS } from '../lib/core.js';
-import logoUrl from '../../Logo/Youtuber Capsule Gatcha.png?url';
+import logoUrl from '../../public/logo.svg?url';
 
 /**
  * 링크 미리보기(OGP) 이미지 설정. 여기만 고치고 `npm run ogp` 를 돌리면 public/ogp.jpg 가 다시 만들어진다.
@@ -11,15 +11,15 @@ import logoUrl from '../../Logo/Youtuber Capsule Gatcha.png?url';
 export const OGP = {
   width: 1200,
   height: 630,
-  bg: '#0f0f0f',
-  glow: ['#ff00332e', '#3ea6ff14'],
+  bg: '#121212',
+  glow: ['#1db9542e', '#1db95414'],
   logoSide: 'left',
-  logo: { x: 72, y: 104, size: 92, name: 'Youtuber', sub: '캡슐 가챠' },
-  catchphrase: ['최애를', '뽑을때까지 가챠!'],
-  pill: '몇번이든 도전하자!',
-  domain: 'ytcapsule.fun',
+  logo: { x: 72, y: 104, size: 92, name: 'Sportify', sub: '캡슐 가챠' },
+  catchphrase: ['최애곡을', '뽑을 때까지 가챠!'],
+  pill: '최애곡이 나올 때까지!',
+  domain: '',
   machine: {
-    pack: 'game',
+    pack: 'pop',
     shiftX: 300,
     target: [0.1, 1.25, 0.4],
     dir: [0.55, 0.22, 1],
@@ -126,7 +126,7 @@ function text(g, logo) {
   g.fillText(L.name, tx, L.y + L.size * 0.5);
   const subChars = [...L.sub.replace(/\s/g, '')];
   g.font = `800 ${nameSize * 0.62}px ${FONT}`;
-  g.fillStyle = '#ff4e6a';
+  g.fillStyle = '#1ed760';
   const cw = subChars.map((ch) => g.measureText(ch).width);
   const gap = (nameW - cw.reduce((a, b) => a + b, 0)) / Math.max(1, subChars.length - 1);
   let cx = tx;
@@ -145,7 +145,7 @@ function text(g, logo) {
   g.font = `800 30px ${FONT}`;
   const pw = g.measureText(OGP.pill).width + 64;
   const px = left ? x0 : x0 - pw;
-  g.fillStyle = '#ff0033';
+  g.fillStyle = '#1db954';
   g.beginPath();
   g.roundRect(px, 404, pw, 64, 32);
   g.fill();

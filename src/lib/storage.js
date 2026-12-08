@@ -1,4 +1,4 @@
-const KEY = 'ytgacha-kr-v1';
+const KEY = 'sportify-gacha-v1';
 
 const empty = () => ({
   pt: 0,
@@ -13,6 +13,7 @@ const empty = () => ({
   fx: 'sr',
   snd: true,
   claimed: {},
+  lists: [],
 });
 
 export function loadSave() {
@@ -40,6 +41,7 @@ export function writeSave(state) {
     snd: state.snd,
     claimed: state.claimed || {},
     dup: state.dup ? 1 : 0,
+    lists: Array.isArray(state.lists) ? state.lists : [],
   };
   localStorage.setItem(KEY, JSON.stringify(slim));
 }

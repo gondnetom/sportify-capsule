@@ -391,7 +391,7 @@
 @property --amb {
   syntax: '<color>';
   inherits: true;
-  initial-value: #e8002d;
+  initial-value: #1db954;
 }
 
 .pk-home.m3d-home.ready::after {

@@ -28,7 +28,7 @@ export function runBulk({ overlay, body, fxLayer, fx, m3d, stage, results, cardH
 
   const parade = results
     .map((r, i) => ({ r, i }))
-    .sort((a, b) => rankIdx(b.r.card.rank) - rankIdx(a.r.card.rank) || (b.r.card.subs || 0) - (a.r.card.subs || 0));
+    .sort((a, b) => rankIdx(b.r.card.rank) - rankIdx(a.r.card.rank) || (b.r.card.listens || 0) - (a.r.card.listens || 0));
   const best = parade[0]?.r.card.rank || 'N';
 
   body.innerHTML = `

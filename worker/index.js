@@ -1,4 +1,4 @@
-// wrangler.jsonc 의 run_worker_first 경로(HTML 진입점, 옛 GitHub Pages 경로)만 이 Worker 를 거친다.
+// wrangler.jsonc 의 run_worker_first 경로(HTML 진입점)만 이 Worker 를 거친다.
 // 정적 리소스는 Cloudflare 가 바로 서빙한다.
 
 const SHARE_META = 'meta[property="og:url"], meta[property="og:image"], meta[name="twitter:image"]';
@@ -10,11 +10,6 @@ export default {
 
     if (canonical && url.origin !== canonical) {
       return Response.redirect(canonical + url.pathname + url.search, 301);
-    }
-
-    // 예전 GitHub Pages 주소(/youtuberpopup/...)로 공유된 링크
-    if (url.pathname === '/youtuberpopup' || url.pathname.startsWith('/youtuberpopup/')) {
-      return Response.redirect(`${url.origin}/${url.search}`, 301);
     }
 
     const res = await env.ASSETS.fetch(request);

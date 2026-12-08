@@ -1,8 +1,8 @@
 {
-  // Cloudflare 대시보드에 연결된 Worker 이름과 같아야 GitHub 푸시 자동 배포가 이 Worker 를 갱신한다
-  "name": "youtubercapsulegatcha",
+  // Sportify 전용 Worker. 유튜버 캡슐 가챠(youtubercapsulegatcha, ytcapsule.fun)와 이름·도메인을 공유하지 않는다.
+  // 공개 도메인은 정한 뒤에만 routes 와 CANONICAL_ORIGIN 을 넣는다.
+  "name": "sportify-capsule",
   "compatibility_date": "2026-11-01",
-  // 예전 workers.dev 주소로 들어온 HTML 도 정식 도메인으로 넘긴다.
   "workers_dev": true,
   "preview_urls": false,
   "main": "worker/index.js",
@@ -10,18 +10,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     // 클라이언트 라우팅이 없는 단일 페이지라 SPA 폴백을 쓰지 않는다.
-    // 폴백을 켜면 없는 JS/CSS 요청에도 index.html 이 200 으로 나가 MIME 오류로 보이게 된다.
     "not_found_handling": "none",
-    // 나머지 정적 파일은 Worker 를 거치지 않고 바로 서빙된다 (호출 수 절약)
-    "run_worker_first": ["/", "/index.html", "/youtuberpopup", "/youtuberpopup/*"]
-  },
-  // www 로 들어온 HTML 은 Worker 가 https://ytcapsule.fun 으로 301 한다.
-  "routes": [
-    { "pattern": "ytcapsule.fun", "custom_domain": true },
-    { "pattern": "www.ytcapsule.fun", "custom_domain": true }
-  ],
-  "vars": {
-    // workers.dev 등 다른 호스트의 HTML 진입점은 이 주소로 301 한다.
-    "CANONICAL_ORIGIN": "https://ytcapsule.fun"
+    "run_worker_first": ["/", "/index.html"]
   }
 }

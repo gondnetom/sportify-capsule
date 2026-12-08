@@ -1,53 +1,29 @@
-# 데이터 / API
+# Sportify 곡 목록
 
-## 채널 데이터: 국내 구독자 상위 10,000 채널
+지금 `public/data/tracks.json` 은 비어 있다. 유튜버 채널 데이터는 이 프로젝트에서 뺐고, 곡이 필요해지면 그때 받는다.
 
-```bash
-npm run data:crawl                    # 기본 예산 9,000 units, 쿼터 끝나면 다음 날 이어서
-npm run data:crawl -- --budget=3000   # 사용량 제한
-npm run data:crawl -- --build         # API 호출 없이 결과 파일만 다시 생성
-npm run data:crawl -- --top=5000      # 상위 N 개로 자르기
+한 곡의 칸은 다음과 같다.
+
+| 칸 | 출처 |
+| --- | --- |
+| 제목, 아티스트, 작곡·작사 | MusicBrainz |
+| 앨범 이미지 | Cover Art Archive |
+| 청취 수, 그걸 기준으로 한 랭크 | ListenBrainz |
+| Spotify / Apple Music / YouTube 링크 | MusicBrainz URL 관계. 없으면 제목으로 검색 |
+
+받는 방법:
+
+`npm run data:fetch` 가 장르마다 공식 녹음 1,000곡을 MusicBrainz에서 찾고, ListenBrainz 청취 수로 랭크를 매긴다. 연락 메일은 `.env` 의 `MB_CONTACT` 다. 없으면 GitHub 저장소 주소를 User-Agent에 쓴다.
+
+검색식 예:
+
+```json
+{
+  "recordings": [],
+  "searches": [{ "query": "tag:k-pop AND status:official", "pack": "kpop", "limit": 25 }]
+}
 ```
 
-- YouTube API 에는 "국가별 구독자 순위" 가 없어서, `scripts/crawl-kr.mjs` 가 큰 채널부터 공개 구독 목록과 추천 채널 섹션을 따라가며
-  채널을 찾고(구독자 많은 채널을 먼저 확장) 구독자를 확인합니다. 진행 상태는 `scripts/.crawl/state.json` 에 남아 쿼터가 끝나도 이어집니다.
-- 국내 판정: 채널 국가가 KR 이거나, 국가 미설정이면서 채널명/설명에 한글이 있는 경우. 구독자 1만 미만·비공개는 제외.
-- 결과는 `public/data/channels.json` 하나로, 사이트가 시작할 때 따로 불러옵니다(본 JS 번들에 포함 X).
-- **한계:** 서로 연결되지 않은 채널은 못 찾을 수 있어 "공식 순위" 와 100% 같지는 않습니다. 여러 날 돌릴수록 정확해집니다.
-- 장르 팩은 YouTube 토픽(게임/음악/음식·라이프스타일/지식·기술/엔터)으로 자동 분류합니다.
-- 버튜버는 채널 이름·핸들·설명의 버튜버/버츄얼/VTuber/Live2D/개인세, 일러스트 표기(마마: / 파파: / 리깅:),
-  소속(스텔라이브·이세계아이돌·왁타버스·홀로라이브·니지산지·PLAVE 등) 키워드와
-  `scripts/vtuber-ids.json`(설명이 비어 키워드로 못 잡는 채널)으로 분류합니다. 버튜버로 판정되면 다른 장르로 가지 않고,
-  구독자 **500명 이상**이면 상위 10,000 제한과 상관없이 넣습니다 (`--vt-min=300` 처럼 조정 가능).
-- 버튜버 채우기 전용 실행: `npm run data:vt` — 버튜버 키워드를 관련도순·최신순으로 검색하고(키워드당 100 units),
-  버튜버 채널의 구독 목록(최대 3페이지)만 따라가 작은 버튜버를 찾습니다. 하루 쿼터(10,000)로 다 못 채우면 다음 날 이어집니다.
+장르 키: `pop` `rock` `metal` `punk` `hiphop` `rnb` `electronic` `jazz` `blues` `classical` `folk` `country` `funk` `reggae` `latin` `world` `ambient` `soundtrack` `kpop` `jpop` `vocaloid`
 
-### 레어도 구간 (순위 기준)
-
-| 등급 | 순위 | 배출률 |
-| --- | --- | --- |
-| LR | 1 – 10 | 0.5% |
-| UR | 11 – 50 | 1.5% |
-| SSR | 51 – 300 | 6% |
-| SR | 301 – 1,000 | 12% |
-| R | 1,001 – 3,000 | 30% |
-| N | 3,001 – 10,000 | 50% |
-
-구간 비율은 `scripts/crawl-kr.mjs` 의 `TIERS` 에서 바꿀 수 있고, 수집 수가 10,000 보다 적으면 같은 비율로 줄어듭니다.
-
-## API 키 보관
-
-- 키는 `.env` 의 `YT_API_KEY` 에만 있습니다. `.env` 는 `.gitignore` 에 있고 배포물(`dist/`)에 포함되지 않습니다.
-- 키는 로컬 Node 스크립트만 읽고 요청 헤더로만 보냅니다. 브라우저는 키 없이 수집된 공개 정보만 받습니다.
-- `vite.config.js` 가 `VITE_*KEY/SECRET/TOKEN` 변수나, 클라이언트 코드·빌드 결과에 섞인 키 문자열을 발견하면 빌드를 실패시킵니다.
-- 권장: Google Cloud 콘솔에서 키를 **YouTube Data API v3 전용**으로 제한. 키가 채팅 등에 노출된 적이 있으면 새로 발급 후 `.env` 만 교체.
-
-## 쿼터
-
-- 기본 일일 10,000 units (태평양 자정 = 한국 17:00 초기화). 검색(`search.list`)은 별도 "하루 검색 횟수" 한도도 있습니다.
-- YouTube API 약관상 저장한 통계는 30일 이내 갱신하는 것을 권장합니다 → 월 1회 이상 `npm run data:crawl` 후 재배포.
-
-## (선택) 추가 데이터
-
-- 채널별 직접 쓴 한 줄 소개 (현재는 채널 설명 첫 줄)
-- 장르 수동 보정 목록
+이 저장소의 git 원격과 Cloudflare Worker(`sportify-capsule`)는 유튜버 캡슐 가챠(`youtuberpopup`, `ytcapsule.fun`)와 분리되어 있다. 도메인과 새 GitHub 저장소는 정하기 전에는 연결하지 않는다.

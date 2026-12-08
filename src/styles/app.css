@@ -4,16 +4,18 @@
 @import './opening.css';
 
 :root {
-  --bg: #0f0f0f;
-  --text: #f1f1f1;
-  --sub: #aaaaaa;
-  --mute: #717171;
-  --chip: #272727;
-  --chip-hover: #3f3f3f;
-  --line: #3f3f3f;
-  --red: #ff0033;
-  --red-text: #ff4e6a;
-  --link: #3ea6ff;
+  --bg: #121212;
+  --text: #ffffff;
+  --sub: #b3b3b3;
+  --mute: #6a6a6a;
+  --chip: #282828;
+  --chip-hover: #3e3e3e;
+  --line: #3e3e3e;
+  --accent: #1db954;
+  --accent-text: #1ed760;
+  --red: var(--accent);
+  --red-text: var(--accent-text);
+  --link: #1ed760;
   --head-h: 56px;
   --dock-h: 72px;
   --card-w: min(260px, 72vw);
@@ -88,9 +90,9 @@ button {
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(900px 420px at 50% -10%, #ff00331f, transparent 60%),
-    radial-gradient(700px 360px at 100% 30%, #3ea6ff12, transparent 55%),
-    #0f0f0f;
+    radial-gradient(900px 420px at 50% -10%, #1db95424, transparent 60%),
+    radial-gradient(700px 360px at 100% 30%, #1db95414, transparent 55%),
+    #121212;
 }
 
 header {
@@ -104,7 +106,7 @@ header {
   min-height: var(--head-h);
   padding: 0 16px;
   backdrop-filter: blur(12px);
-  background: #0f0f0fe6;
+  background: #121212e6;
   border-bottom: 1px solid #ffffff14;
 }
 
@@ -122,7 +124,7 @@ header {
   width: 40px;
   height: 40px;
   flex: none;
-  filter: drop-shadow(0 4px 10px #ff00334d);
+  filter: drop-shadow(0 4px 10px #1db95466);
 }
 
 #logo {
@@ -258,7 +260,7 @@ main.gacha {
 }
 
 .pack.on small {
-  color: #0f0f0fb3;
+  color: #121212b3;
 }
 
 .pack.locked {
@@ -393,7 +395,7 @@ main.gacha {
   padding: 0 14px;
   border-radius: 12px;
   background: #f1f1f1;
-  color: #0f0f0f;
+  color: #121212;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -535,7 +537,7 @@ main.gacha {
 }
 
 .search:focus-within {
-  box-shadow: inset 0 0 0 1.5px #3ea6ff;
+  box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 
 .z-bar {
@@ -699,8 +701,8 @@ main.gacha {
 }
 
 .ach.is-done {
-  background: #ff00331a;
-  box-shadow: inset 0 0 0 1px #ff003355;
+  background: #1db9541a;
+  box-shadow: inset 0 0 0 1px #1db95455;
 }
 
 .ach-bar {
@@ -833,6 +835,136 @@ main.gacha {
   padding: 32px 0;
 }
 
+.z-mode {
+  flex-wrap: wrap;
+}
+
+.z-chips .z-plus {
+  min-width: 36px;
+  padding: 0 12px;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.z-mine {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.z-mine-bar,
+.z-mine-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.z-mine-bar {
+  justify-content: space-between;
+}
+
+.z-mine-bar b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.z-mine-actions {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+
+.z-mine-actions button,
+.z-mine-form button,
+.z-add-hit button {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--chip);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.z-mine-actions button.is-add,
+.z-mine-form button {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.z-mine-form input,
+.z-add input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--chip);
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+
+.z-add {
+  display: grid;
+  gap: 8px;
+}
+
+.z-add-hit {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 6px 8px 6px 6px;
+  border-radius: 12px;
+  background: var(--chip);
+}
+
+.z-add-hit img {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: #1f1f1f;
+}
+
+.z-add-hit .who {
+  flex: 1;
+  min-width: 0;
+}
+
+.z-add-hit strong,
+.z-add-hit span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.z-add-hit span {
+  color: var(--sub);
+  font-size: 12px;
+}
+
+.z-add-hit button[disabled] {
+  opacity: 0.55;
+}
+
+.mini .kick {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  min-width: 28px;
+  min-height: 28px;
+  border-radius: 999px;
+  background: #121212cc;
+  color: #fff;
+  font-size: 16px;
+  line-height: 1;
+}
+
 .finder {
   width: min(640px, 100%);
   margin: 0 auto;
@@ -928,20 +1060,10 @@ main.gacha {
 }
 
 .finder-req {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 48px;
-  margin-top: 12px;
-  border-radius: 12px;
-  background: var(--red);
-  color: #fff;
-  font-weight: 800;
-  text-decoration: none;
-}
-
-.finder-req:hover {
-  filter: brightness(1.05);
+  margin: 16px 0 0;
+  color: var(--sub);
+  font-size: 13px;
+  text-align: center;
 }
 
 footer {
@@ -980,6 +1102,10 @@ footer a {
 
 .foot-credits a:hover {
   text-decoration: underline;
+}
+
+.foot-ver {
+  margin: 8px 0 0;
 }
 
 @media (max-width: 640px) {

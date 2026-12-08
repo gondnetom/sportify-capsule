@@ -10,7 +10,7 @@ const git = (args, cwd = root) => execFileSync('git', args, { cwd, stdio: ['igno
 if (!existsSync(path.join(dist, 'index.html'))) throw new Error('dist 가 없습니다. 먼저 빌드하세요.');
 
 const keys = Object.entries(process.env)
-  .filter(([k, v]) => /^YT_API_KEY(_\d+)?$/.test(k) && v)
+  .filter(([k, v]) => v && /KEY|SECRET|TOKEN/i.test(k))
   .map(([, v]) => v);
 if (keys.length) {
   const walk = (dir) =>
@@ -25,7 +25,15 @@ if (keys.length) {
   if (leak) throw new Error(`비밀 키가 배포 파일에 포함됨: ${path.relative(root, leak)}`);
 }
 
-const remote = git(['remote', 'get-url', 'origin']);
+let remote = '';
+try {
+  remote = git(['remote', 'get-url', 'origin']);
+} catch {
+  throw new Error('origin 원격이 없습니다. Sportify 전용 저장소를 연결한 뒤에만 배포하세요.');
+}
+if (/youtuberpopup|ytcapsule|youtubercapsule/i.test(remote)) {
+  throw new Error('이 원격은 유튜버 캡슐 가챠 저장소입니다. Sportify 전용 원격으로 바꾼 뒤에만 배포하세요.');
+}
 writeFileSync(path.join(dist, '.nojekyll'), '');
 rmSync(path.join(dist, '.git'), { recursive: true, force: true });
 git(['init', '-q', '-b', 'gh-pages'], dist);
