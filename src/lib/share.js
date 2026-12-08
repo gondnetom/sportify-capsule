@@ -9,7 +9,7 @@ const siteUrl = () => (typeof location === 'undefined' ? '' : `${location.origin
 
 // 키링 원본(평면) 크기. 카드 비율은 app.css 의 --card-ratio 와 같다.
 const CW = 640;
-const CH = Math.round(CW / 0.74);
+const CH = Math.round(CW / 0.7);
 const PAD_X = 64;
 const PAD_T = 150;
 const PAD_B = 64;
@@ -246,13 +246,13 @@ function drawCard(g, ch, icon) {
   g.fillText(fitText(g, ch.name, tagX - 3 * u - nameX), nameX, fy + hh / 2 + 0.3 * u);
 
   // 썸네일
-  const ax = fx + 5.5 * u;
-  const ay = fy + hh + 3.5 * u;
-  const aw = fw - 11 * u;
-  const ah = aw / 1.36;
+  const ax = fx;
+  const ay = fy + hh;
+  const aw = fw;
+  const ah = fw;
   g.save();
   g.beginPath();
-  g.roundRect(ax, ay, aw, ah, 3.5 * u);
+  g.rect(ax, ay, aw, ah);
   g.clip();
   g.fillStyle = '#222';
   g.fillRect(ax, ay, aw, ah);
@@ -272,45 +272,29 @@ function drawCard(g, ch, icon) {
   g.strokeStyle = '#ffffff1f';
   g.lineWidth = 1.6 * u;
   g.beginPath();
-  g.roundRect(ax, ay, aw, ah, 3.5 * u);
+  g.rect(ax, ay, aw, ah);
   g.stroke();
 
   // 소개
-  g.font = `400 ${5.2 * u}px ${FONT}`;
-  g.fillStyle = '#d6d6d6';
   g.textBaseline = 'middle';
-  const desc = [ch.artist, ch.credit].filter(Boolean).join(' · ') || ch._packName;
-  const lh = 5.2 * u * 1.4;
-  wrapLines(g, desc, fw - 12 * u, 2).forEach((line, i) => {
-    g.fillText(line, fx + 6 * u, ay + ah + 2.6 * u + lh * (i + 0.5));
-  });
+  const descX = fx + 5.5 * u;
+  const labelY = ay + ah + 3.4 * u;
+  g.font = `700 ${3.4 * u}px ${FONT}`;
+  g.fillStyle = '#8d8d8d';
+  g.fillText('아티스트', descX, labelY);
+  g.font = `700 ${5.2 * u}px ${FONT}`;
+  g.fillStyle = '#fff';
+  g.fillText(fitText(g, ch.artist || '미상', fw - 11 * u), descX, labelY + 6.4 * u);
 
-  const [, num = ch._listenText, unit = ''] = /^([\d.,]+)(.*)$/.exec(ch._listenText || '') || [];
-  const bottom = fy + fh - 5 * u;
-  g.textBaseline = 'alphabetic';
-  g.font = `600 ${4.2 * u}px ${FONT}`;
-  g.fillStyle = '#a8a8a8';
-  g.textAlign = 'right';
-  g.fillText(
-    ch._packName,
-    fx + fw - 6 * u,
-    bottom - 1.6 * u,
-  );
+  const footY = fy + fh - 4.2 * u;
+  g.textBaseline = 'middle';
+  g.font = `500 ${3.4 * u}px ${FONT}`;
+  g.fillStyle = '#9a9a9a';
   g.textAlign = 'left';
-  g.font = `900 ${15 * u}px ${FONT}`;
-  g.letterSpacing = `${-0.6 * u}px`;
-  const nw = g.measureText(num).width;
-  g.fillStyle = foilGrad(g, rank, fx + 6 * u, bottom - 15 * u, nw, 15 * u);
-  g.fillText(num, fx + 6 * u, bottom - 0.4 * u);
-  g.letterSpacing = '0px';
-  if (unit) {
-    g.font = `800 ${7 * u}px ${FONT}`;
-    g.fillStyle = '#fff';
-    g.fillText(unit, fx + 6 * u + nw + 1.4 * u, bottom - 0.6 * u);
-  }
-  g.font = `600 ${4.4 * u}px ${FONT}`;
-  g.fillStyle = '#a8a8a8';
-  g.fillText('청취', fx + 6 * u, bottom - 15.6 * u);
+  g.fillText(fitText(g, `청취지수 ${ch._listenText || '0'}`, fw * 0.62), fx + 5.5 * u, footY);
+  g.textAlign = 'right';
+  g.fillText(fitText(g, ch._packName, fw * 0.32), fx + fw - 5.5 * u, footY);
+  g.textAlign = 'left';
 
   // 빛 반사 (카드 면 위 .glare / .shine 느낌)
   const glare = g.createRadialGradient(fx + fw * 0.22, fy + fh * 0.18, 0, fx + fw * 0.22, fy + fh * 0.18, fw * 0.9);

@@ -163,7 +163,7 @@
 }
 
 /* 면 안의 구역은 카드 너비(cqw) 기준 고정 위치라, 글꼴이 바뀌거나 커져도 서로 밀어내지 않는다.
-   면 높이 = 100 / 0.74 ≈ 135cqw */
+   면 높이 = 100 / 0.7 ≈ 143cqw. 정사각형은 면 너비와 같다. */
 .holo-card .head {
   position: absolute;
   top: 0;
@@ -207,15 +207,13 @@
 
 .holo-card .art {
   position: absolute;
-  top: 20.3cqw;
-  left: 5.5cqw;
-  right: 5.5cqw;
-  border-radius: 3.5cqw;
+  top: 16.8cqw;
+  left: 0;
+  width: 100%;
+  aspect-ratio: 1;
   overflow: hidden;
   background: #222;
-  aspect-ratio: 1.36;
   isolation: isolate;
-  box-shadow: 0 0 0 0.8cqw #ffffff1f;
 }
 
 .holo-card .art img {
@@ -226,75 +224,67 @@
   -webkit-user-drag: none;
 }
 
-/* 썸네일(20.3 + 89 / 1.36) 아래 두 줄 */
+/* 정사각형(16.8 + 100) 아래. 라벨 다음 줄이 아티스트 이름 */
 .holo-card .desc {
   position: absolute;
-  top: 88.4cqw;
-  left: 6cqw;
-  right: 6cqw;
+  top: 119.2cqw;
+  left: 5.5cqw;
+  right: 5.5cqw;
   margin: 0;
-  font-size: 5.2cqw;
-  line-height: 7.3cqw;
-  max-height: 14.6cqw;
-  color: #d6d6d6;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5cqw;
+  min-width: 0;
+  color: #fff;
+}
+
+.holo-card .desc small {
+  font-size: 3.4cqw;
+  font-weight: 700;
+  line-height: 4.4cqw;
+  letter-spacing: 0.02em;
+  color: #8d8d8d;
+}
+
+.holo-card .desc span {
+  width: 100%;
+  min-width: 0;
   overflow: hidden;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 5.2cqw;
+  font-weight: 700;
+  line-height: 6.4cqw;
 }
 
-.holo-card .subs {
+.holo-card .listen {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 0 6cqw 5cqw;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: end;
-  row-gap: 0.5cqw;
-}
-
-.holo-card .subs small {
-  grid-column: 1 / -1;
-  font-size: 4.4cqw;
-  font-weight: 600;
-  line-height: 5.7cqw;
-  color: #a8a8a8;
-}
-
-.holo-card .subs strong {
+  left: 5.5cqw;
+  right: 5.5cqw;
+  bottom: 3.4cqw;
+  margin: 0;
   display: flex;
   align-items: baseline;
-  gap: 0.8cqw;
-  line-height: 0.95;
+  justify-content: space-between;
+  gap: 2cqw;
+  font-size: 3.4cqw;
+  font-weight: 500;
+  line-height: 4.4cqw;
+  color: #9a9a9a;
+}
+
+.holo-card .listen span {
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.holo-card .subs strong b {
-  font: 900 15cqw/0.95 var(--num);
-  letter-spacing: -0.04em;
-  font-variant-numeric: tabular-nums;
-  background: var(--foil);
-  background-size: 200% 200%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.holo-card .subs strong i {
+.holo-card .listen em {
+  flex: none;
   font-style: normal;
-  font-size: 7cqw;
-  font-weight: 800;
-}
-
-.holo-card .subs em {
-  font-style: normal;
-  font-size: 4.2cqw;
-  line-height: 5.5cqw;
-  color: #a8a8a8;
-  padding-bottom: 1cqw;
+  font-weight: 500;
 }
 
 .holo-card .glare,

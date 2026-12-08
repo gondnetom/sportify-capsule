@@ -19,11 +19,16 @@ function spotifyId(track) {
   return '';
 }
 
-function youtubeWatch(track) {
+function videoId(track) {
   const raw = track.youtube || '';
   const fromUrl = /(?:[?&]v=|youtu\.be\/)([A-Za-z0-9_-]{6,})/.exec(raw);
-  if (fromUrl) return `https://www.youtube.com/watch?v=${fromUrl[1]}`;
-  if (/^https?:\/\/(www\.)?youtube\.com\//i.test(raw)) return raw;
+  return fromUrl ? fromUrl[1] : '';
+}
+
+function youtubeWatch(track) {
+  const id = videoId(track);
+  if (id) return `https://www.youtube.com/watch?v=${id}`;
+  if (/^https?:\/\/(www\.)?youtube\.com\//i.test(track.youtube || '')) return track.youtube;
   const q = encodeURIComponent(queryOf(track));
   return `https://www.youtube.com/results?search_query=${q}`;
 }
@@ -51,7 +56,24 @@ function appleWeb(track) {
 }
 
 function ytMusicWeb(track) {
+  const id = videoId(track);
+  if (id) return `https://music.youtube.com/watch?v=${id}`;
   return `https://music.youtube.com/search?q=${encodeURIComponent(queryOf(track))}`;
+}
+
+function uniquePhoneTargets(track) {
+  const urls = [];
+  if (spotifyId(track)) urls.push(isAndroidPhone() ? spotifyWeb(track) : spotifyApp(track));
+  if (track.apple) urls.push(isAndroidPhone() ? appleWeb(track) : appleTarget(track));
+  if (videoId(track)) urls.push(ytMusicWeb(track));
+  return urls;
+}
+
+function desktopTarget(track) {
+  if (videoId(track)) return youtubeWatch(track);
+  if (spotifyId(track)) return spotifyWeb(track);
+  if (track.apple && /^https?:/i.test(track.apple)) return track.apple;
+  return youtubeWatch(track);
 }
 
 function androidIntent(webUrl, pkg, fallback) {
@@ -86,16 +108,12 @@ function openChain(urls) {
 }
 
 export function openListen(track) {
-  if (!queryOf(track) && !track.spotify && !track.youtube) return;
+  if (!queryOf(track) && !track.spotify && !track.apple && !track.youtube) return;
   if (!isPhone()) {
-    window.open(youtubeWatch(track), '_blank', 'noopener');
+    window.open(desktopTarget(track), '_blank', 'noopener');
     return;
   }
-  if (isAndroidPhone()) {
-    const yt = ytMusicWeb(track);
-    const apple = androidIntent(appleWeb(track), 'com.apple.android.music', yt);
-    window.location.href = androidIntent(spotifyWeb(track), 'com.spotify.music', apple);
-    return;
-  }
-  openChain([spotifyApp(track), appleTarget(track), ytMusicWeb(track)]);
+  const unique = uniquePhoneTargets(track);
+  const chain = unique.length ? unique : [spotifyApp(track), appleTarget(track), ytMusicWeb(track)];
+  openChain(chain);
 }

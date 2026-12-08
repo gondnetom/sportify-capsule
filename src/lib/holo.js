@@ -93,8 +93,7 @@ export function bindHolo(el, opts) {
 
 export function cardMarkup(ch, { isNew = false, foil } = {}) {
   const f = foil || { foil: '#ddd', glow: '#0003' };
-  const [, num = ch._listenText, unit = ''] = /^([\d.,]+)(.*)$/.exec(ch._listenText || '') || [];
-  const desc = [ch.artist, ch.credit].filter(Boolean).join(' · ') || ch._packName;
+  const descArtist = ch.artist || '미상';
   return `
     <div class="holo-card rank-${ch.rank}" style="--foil:${f.foil};--g:${f.glow}">
       <i class="kr-tab" aria-hidden="true"><i class="kr-edge"></i><i class="kr-plate"></i><i class="kr-hole"></i></i>
@@ -109,12 +108,8 @@ export function cardMarkup(ch, { isNew = false, foil } = {}) {
             <img alt="" src="${escapeHtml(ch._icon)}" data-fb="${escapeHtml(ch._fb || ch._icon)}" loading="lazy" referrerpolicy="no-referrer" />
             ${isNew ? '<span class="new">NEW</span>' : ''}
           </div>
-          <p class="desc">${escapeHtml(desc)}</p>
-          <div class="subs">
-            <small>청취</small>
-            <strong><b>${num}</b>${unit ? `<i>${unit}</i>` : ''}</strong>
-            <em>${escapeHtml(ch._packName)}</em>
-          </div>
+          <p class="desc"><small>아티스트</small><span>${escapeHtml(descArtist)}</span></p>
+          <p class="listen"><span>청취지수 ${escapeHtml(ch._listenText || '0')}</span><em>${escapeHtml(ch._packName)}</em></p>
           <div class="glare"></div>
           <div class="shine"></div>
           <div class="spark"></div>

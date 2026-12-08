@@ -18,8 +18,8 @@
   --link: #1ed760;
   --head-h: 56px;
   --dock-h: 72px;
-  --card-w: min(260px, 72vw);
-  --card-ratio: 0.74;
+  --card-w: min(220px, 64vw);
+  --card-ratio: 0.7;
   --num: 'Pretendard JP', sans-serif;
   --body: 'Pretendard JP', sans-serif;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -1012,9 +1012,9 @@ main.gacha {
 }
 
 .finder-list img {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
+  width: 48px;
+  height: 48px;
+  border-radius: 6px;
   object-fit: cover;
   background: #1f1f1f;
   flex: none;

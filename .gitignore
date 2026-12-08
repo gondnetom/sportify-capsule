@@ -8,4 +8,5 @@ dist
 .vite
 .wrangler
 scripts/.crawl
+scripts/.links-done.json
 .venv-earshot

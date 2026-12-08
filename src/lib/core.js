@@ -78,7 +78,10 @@ export function drawFrom(groups, rates, order, rnd = Math.random, filterFn = nul
 
 export function formatCount(n) {
   n = Number(n) || 0;
-  if (n >= 100_000_000) return `${(n / 100_000_000).toFixed(n % 100_000_000 === 0 ? 0 : 1)}억`;
+  if (n >= 100_000_000) {
+    const v = (n / 100_000_000).toFixed(n % 100_000_000 === 0 ? 0 : 1);
+    return `${v}억`;
+  }
   if (n >= 10_000) return `${Math.round(n / 10_000).toLocaleString('ko-KR')}만`;
   return n.toLocaleString('ko-KR');
 }

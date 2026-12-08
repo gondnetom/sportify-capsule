@@ -89,8 +89,8 @@
 }
 
 .op-scene {
-  --card-w: min(400px, 82vw, calc((100vh - 360px) * 0.74));
-  --card-w: min(400px, 82vw, calc((100dvh - 360px) * 0.74));
+  --card-w: min(300px, 70vw, calc((100vh - 360px) * 0.7));
+  --card-w: min(300px, 70vw, calc((100dvh - 360px) * 0.7));
   position: relative;
   display: grid;
   place-items: center;

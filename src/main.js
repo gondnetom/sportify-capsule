@@ -546,7 +546,7 @@ function paintFinder() {
         <img alt="" src="${c._icon}" data-fb="${c._fb}" loading="lazy" referrerpolicy="no-referrer" />
         <div class="who">
           <strong>${escapeText(c.name)}</strong>
-          <span>${escapeText(c.artist || '아티스트 미상')} · 청취 ${c._listenText} · ${c._packName}</span>
+          <span>${escapeText(c.artist || '아티스트 미상')} · 청취지수 ${c._listenText} · ${c._packName}</span>
         </div>
         <span class="tag" style="background:${(FOIL[c.rank] || FOIL.N).foil}">${c.rank}</span>
         ${owned ? `<button type="button" class="own" data-id="${c.id}">보기</button>` : '<span class="own">미보유</span>'}
@@ -810,7 +810,7 @@ function paintZukan(keep = false) {
         </div>
         <div class="body">
           <strong>${owned ? c.name : '???'}</strong>
-          <span>${owned ? `청취 ${formatCount(c.listens)} · ×${S.owned[c.id]}` : `${escapeText(c.artist || c._packName)}`}</span>
+          <span>${owned ? `청취지수 ${formatCount(c.listens)} · ×${S.owned[c.id]}` : `${escapeText(c.artist || c._packName)}`}</span>
         </div>
       </button>`;
       })
