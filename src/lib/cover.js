@@ -71,9 +71,20 @@ function pump() {
   }
 }
 
+function preload(url) {
+  return new Promise((resolve) => {
+    if (!url) return resolve('');
+    const img = new Image();
+    img.onload = () => resolve(url);
+    img.onerror = () => resolve('');
+    img.referrerPolicy = 'no-referrer';
+    img.src = url;
+  });
+}
+
 function lookup(track) {
   const id = track?.id;
-  if (!id) return Promise.resolve('');
+  if (!id) return Promise.resolve(track?._icon || track?._fb || '');
   const hit = cachedArt(id);
   if (hit) return Promise.resolve(hit);
   if (pending.has(id)) return pending.get(id);
@@ -97,9 +108,10 @@ function lookup(track) {
       } catch {
         url = '';
       }
-      if (url) remember(id, url);
+      const chosen = (await preload(url)) || (await preload(track.cover ? track._icon : '')) || track._fb || '';
+      if (chosen) remember(id, chosen);
       pending.delete(id);
-      resolve(url);
+      resolve(chosen);
     });
     pump();
   });
@@ -107,28 +119,32 @@ function lookup(track) {
   return task;
 }
 
-/** 연출이 돌아가는 동안 표지 주소를 미리 받아 둔다 */
+/** 연출이 돌아가는 동안 최종 표지를 정해 둔다. 카드가 나온 뒤에는 바꾸지 않는다. */
 export function warmCover(track) {
-  if (!track?.id || cachedArt(track.id)) return;
-  if (queue.length > 4) return;
-  lookup(track);
+  if (!track?.id) return Promise.resolve('');
+  return lookup(track);
 }
 
-/** 카드가 화면에 붙으면 캐시나 Apple CDN 표지로 바꾼다. 없으면 기존 표지를 쓴다 */
+export function readyCover(track) {
+  return lookup(track);
+}
+
+/** 아직 주소가 없을 때만 최종 표지를 한 번 넣는다. */
 export function primeCover(card) {
   const img = card?.querySelector?.('.art img');
   if (!img || img.dataset.primed) return;
   img.dataset.primed = '1';
-  const id = img.dataset.id;
-  const hit = cachedArt(id);
-  if (hit) {
-    img.src = hit;
-    return;
-  }
-  const track = { id, name: img.dataset.title || '', artist: img.dataset.artist || '' };
+  if (img.getAttribute('src')) return;
+  const track = {
+    id: img.dataset.id,
+    name: img.dataset.title || '',
+    artist: img.dataset.artist || '',
+    cover: img.dataset.caa || '',
+    _icon: img.dataset.caa || '',
+    _fb: img.dataset.fb || '',
+  };
   lookup(track).then((url) => {
-    if (!img.isConnected) return;
-    if (url) img.src = url;
-    else if (img.dataset.caa) img.src = img.dataset.caa;
+    if (!img.isConnected || img.getAttribute('src') || !url) return;
+    img.src = url;
   });
 }

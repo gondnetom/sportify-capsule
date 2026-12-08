@@ -1,4 +1,5 @@
 import { RANK_COLOR, rankIdx, flash, shake, vibrate } from './fx.js';
+import { readyCover } from './cover.js';
 import { bindHolo } from './holo.js';
 import { CAP_R, ease } from './machine3d.js';
 import { capPop, impact, play, playReveal, riser, stopAll } from './sfx.js';
@@ -45,9 +46,12 @@ export function runBulk({ overlay, body, fxLayer, fx, m3d, stage, results, cardH
   const countNum = countEl.querySelector('b');
   const cells = [...grid.children];
 
-  const fill = (cell) => {
+  const fill = async (cell) => {
     const inner = cell.firstElementChild;
     if (inner.firstElementChild) return;
+    const card = results[Number(cell.dataset.i)]?.card;
+    if (card) await readyCover(card);
+    if (!cell.isConnected || inner.firstElementChild) return;
     inner.innerHTML = cardHtml(results[Number(cell.dataset.i)]);
     bindHolo(inner.querySelector('.holo-card'));
   };

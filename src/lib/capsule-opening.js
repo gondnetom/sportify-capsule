@@ -1,5 +1,6 @@
 import { JUICE, RANK_COLOR, rankIdx, shake, flash, vibrate } from './fx.js';
 import { FOIL } from './core.js';
+import { readyCover } from './cover.js';
 import { bindHolo } from './holo.js';
 import { ease } from './machine3d.js';
 import { play, playReveal, stopAll } from './sfx.js';
@@ -228,6 +229,7 @@ export function runCapsule({ overlay, body, fxLayer, fx, m3d, stage, results, ca
     stage.classList.add('dim');
 
     const quick = lv < 2 && !holdAt(k);
+    await readyCover(r.card);
     const wrap = document.createElement('div');
     wrap.className = 'op-cards kr-pop';
     wrap.innerHTML = cardHtml(r);
@@ -278,8 +280,9 @@ export function runCapsule({ overlay, body, fxLayer, fx, m3d, stage, results, ca
     if (holo) bindHolo(holo, { follow: true });
   }
 
-  function showSummary() {
+  async function showSummary() {
     if (aborted) return;
+    await Promise.all(results.map((r) => readyCover(r.card)));
     scene.querySelector('.op-grid')?.remove();
     const grid = document.createElement('div');
     grid.className = 'op-grid';

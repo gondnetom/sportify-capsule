@@ -11,7 +11,7 @@ import {
   coverUrl,
   placeholderUrl,
 } from './lib/core.js';
-import { warmCover, coverSrc } from './lib/cover.js';
+import { warmCover, coverSrc, readyCover } from './lib/cover.js';
 import { listenPageUrl, isPhone } from './lib/listen.js';
 import { loadSave, writeSave, resetSave } from './lib/storage.js';
 import { bindHolo, cardMarkup } from './lib/holo.js';
@@ -350,9 +350,10 @@ function startOpening(results, kind, again = false, meta = null) {
   if (S.fx === 'skip' || (S.fx === 'sr' && best < rankIdx('SR'))) opening.skip();
 }
 
-function showDetail(card) {
+async function showDetail(card) {
   openOverlay();
   $('op-stage').hidden = true;
+  await readyCover(card);
   const lv = rankIdx(card.rank);
   const fxl = $('op-fx');
   fxl.className = `op-fx c-${card.rank}`;
@@ -431,7 +432,8 @@ function mountCardLinks(host, card) {
 }
 
 /** 10연 결과에서 하나를 크게. 배경을 누르면 다시 10개 */
-function focusResult(scene, r) {
+async function focusResult(scene, r) {
+  await readyCover(r.card);
   const f = document.createElement('div');
   f.className = 'op-focus';
   f.innerHTML = `<div class="holo-stage">${cardMarkup(r.card, { isNew: r.isNew, foil: FOIL[r.card.rank] })}</div>`;

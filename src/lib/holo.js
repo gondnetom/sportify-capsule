@@ -23,6 +23,7 @@ export function bindHolo(el, opts) {
   if (!el || el.dataset.holoBound) return;
   el.dataset.holoBound = '1';
   primeCover(el);
+  fitTitle(el);
   const follow = typeof opts === 'object' && opts?.follow;
 
   let frame = 0;
@@ -106,7 +107,7 @@ export function cardMarkup(ch, { isNew = false, foil } = {}) {
             <span class="rank-tag">${ch.rank}</span>
           </div>
           <div class="art">
-            <img alt="" data-id="${escapeHtml(ch.id)}" data-title="${escapeHtml(ch.name)}" data-artist="${escapeHtml(ch.artist || '')}" data-caa="${escapeHtml(ch.cover ? ch._icon : '')}" src="${escapeHtml(cachedArt(ch.id) || ch._fb)}" decoding="async" referrerpolicy="no-referrer" />
+            <img alt="" data-id="${escapeHtml(ch.id)}" data-title="${escapeHtml(ch.name)}" data-artist="${escapeHtml(ch.artist || '')}" data-caa="${escapeHtml(ch.cover ? ch._icon : '')}" data-fb="${escapeHtml(ch._fb || '')}"${cachedArt(ch.id) ? ` src="${escapeHtml(cachedArt(ch.id))}"` : ''} decoding="async" referrerpolicy="no-referrer" />
             ${isNew ? '<span class="new">NEW</span>' : ''}
           </div>
           <p class="desc"><small>아티스트</small><span>${escapeHtml(descArtist)}</span></p>
@@ -118,6 +119,31 @@ export function cardMarkup(ch, { isNew = false, foil } = {}) {
       </div>
     </div>
   `;
+}
+
+export function fitTitle(card) {
+  const h2 = card.querySelector?.('.head h2');
+  if (!h2) return;
+  const run = () => {
+    if (!h2.clientWidth) return;
+    h2.style.fontSize = '';
+    h2.classList.remove('is-two', 'is-measuring');
+    if (h2.scrollWidth <= h2.clientWidth + 1) return;
+    h2.classList.add('is-two', 'is-measuring');
+    const head = h2.closest('.head');
+    const limit = Math.max(0, (head?.clientHeight || 0) - 2);
+    let size = 6;
+    const min = 4.2;
+    while (size > min) {
+      h2.style.fontSize = `${size}cqw`;
+      if (h2.scrollHeight <= limit) break;
+      size = Math.round((size - 0.25) * 100) / 100;
+    }
+    h2.style.fontSize = `${Math.max(size, min)}cqw`;
+    h2.classList.remove('is-measuring');
+  };
+  run();
+  if (!h2.clientWidth) requestAnimationFrame(run);
 }
 
 function escapeHtml(s) {

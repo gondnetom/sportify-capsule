@@ -63,6 +63,38 @@ function foilGrad(g, rank, x, y, w, h) {
   return gr;
 }
 
+function titleBlock(g, text, maxW, u) {
+  const full = String(text || '').replace(/\s+/g, ' ').trim();
+  let size = 8 * u;
+  const min = 4.4 * u;
+  while (size > min) {
+    g.font = `800 ${size}px ${FONT}`;
+    if (g.measureText(full).width <= maxW) return { size, lines: [full] };
+    const wrapped = wrapTwo(g, full, maxW);
+    if (wrapped.fit) return { size, lines: wrapped.lines };
+    size -= 0.35 * u;
+  }
+  g.font = `800 ${min}px ${FONT}`;
+  return { size: min, lines: wrapTwo(g, full, maxW).lines };
+}
+
+function wrapTwo(g, text, maxW) {
+  const chars = [...text];
+  const lines = ['', ''];
+  let i = 0;
+  for (let li = 0; li < 2; li += 1) {
+    while (i < chars.length) {
+      const next = lines[li] + chars[i];
+      if (lines[li] && g.measureText(next).width > maxW) break;
+      lines[li] = next;
+      i += 1;
+    }
+  }
+  const fit = i >= chars.length;
+  if (!fit) lines[1] = fitText(g, lines[1], maxW);
+  return { fit, lines: lines.filter((line) => line) };
+}
+
 function fitText(g, text, maxW) {
   if (g.measureText(text).width <= maxW) return text;
   const chars = [...text];
@@ -242,9 +274,17 @@ function drawCard(g, ch, icon) {
   g.letterSpacing = '0px';
 
   g.textAlign = 'left';
-  g.font = `800 ${8 * u}px ${FONT}`;
+  g.fillStyle = '#111';
+  g.textBaseline = 'middle';
   const nameX = fx + 5.5 * u;
-  g.fillText(fitText(g, ch.name, tagX - 3 * u - nameX), nameX, fy + hh / 2 + 0.3 * u);
+  const nameW = tagX - 3 * u - nameX;
+  const title = titleBlock(g, ch.name, nameW, u);
+  const lh = title.size * 1.15;
+  const firstY = fy + hh / 2 - ((title.lines.length - 1) * lh) / 2;
+  title.lines.forEach((line, i) => {
+    g.font = `800 ${title.size}px ${FONT}`;
+    g.fillText(line, nameX, firstY + i * lh);
+  });
 
   // 썸네일
   const ax = fx;

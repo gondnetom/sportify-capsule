@@ -1,6 +1,7 @@
 import { JUICE, RANK_ORDER, RANK_COLOR, rankIdx, shake, flash, vibrate } from './fx.js';
 import { FOIL } from './core.js';
 import { packMarkup } from './pack.js';
+import { readyCover } from './cover.js';
 import { bindHolo } from './holo.js';
 import { play, playReveal, stopAll } from './sfx.js';
 
@@ -319,7 +320,9 @@ export function runOpening({ overlay, body, fxLayer, fx, pack, results, cardHtml
     if (holo) bindHolo(holo, { follow: true });
   }
 
-  function showSummary() {
+  async function showSummary() {
+    if (aborted) return;
+    await Promise.all(results.map((r) => readyCover(r.card)));
     if (aborted) return;
     scene.innerHTML = `<div class="op-grid">${results
       .map((r, i) => `<div class="cell" style="--i:${i}"><div class="cell-inner">${cardHtml(r)}</div></div>`)
